@@ -118,10 +118,10 @@ export default function Partners() {
           style: "destructive",
           onPress: async () => {
             try {
-               setLoading(true);
+              setLoading(true);
               await inventoryService.deleteCustomer(customerId);
               Alert.alert("Success", "Customer deleted successfully!");
-               setLoading(false);
+              setLoading(false);
               setCustomers((prev) => prev.filter(c => c.customerId !== customerId));
               setFilteredCustomers((prev) => prev.filter(c => c.customerId !== customerId));
             } catch (error) {

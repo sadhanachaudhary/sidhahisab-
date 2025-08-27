@@ -25,11 +25,6 @@ class inventoryService {
         return api.delete(`/inventory-service/api/Customer?customerId=${customerId}`);
     }
 
-    // Product APIs
-    createProduct(data: any) {
-        return api.post("/inventory-service/api/Product/Create", data);
-    }
-
     getProducts() {
         return api.get("/inventory-service/api/Product/GetAll");
     }
@@ -38,9 +33,19 @@ class inventoryService {
         return api.get(`/inventory-service/api/Product/GetById?id=${productId}`);
     }
 
-    updateProduct(productId: string, data: any) {
-        return api.put(`/inventory-service/api/Product/Updatedby/${productId}`, data);
+    // Product APIs
+    createProduct(data: any) {
+        return api.post("/inventory-service/api/Product/Create", data, {
+            headers: { "Content-Type": "multipart/form-data" }
+        });
     }
+
+    updateProduct(productId: string, data: any) {
+        return api.put(`/inventory-service/api/Product/Updatedby/${productId}`, data, {
+            headers: { "Content-Type": "multipart/form-data" },
+        });
+    }
+
 
     deleteProduct(productId: string) {
         return api.delete(`/inventory-service/api/Product?productId=${productId}`);
@@ -57,7 +62,13 @@ class inventoryService {
     getParentCategories() {
         return api.get("/inventory-service/api/Category/GetParentCategoryIDAll");
     }
+    getUserTenants() {
+        return api.get("/tenant-service/api/Tenant/user-tenants");
+    }
 
+    getTenantById(tenantId: string) {
+        return api.get(`/tenant-service/api/Tenant/${tenantId}`);
+    }
 }
 
 export default new inventoryService();

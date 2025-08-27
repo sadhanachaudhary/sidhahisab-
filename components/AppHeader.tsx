@@ -1,11 +1,13 @@
 import { Colors } from "@/constants/Colors";
+import NotificationService from "@/services/NotificationService";
 import {
   getSelectedTenant,
   getTenants,
-  setSelectedTenant, // ✅ make sure you have this in TenantService
+  setSelectedTenant,
 } from "@/services/TenantService";
 import { hp, wp } from "@/utils";
 import { MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   FlatList,
@@ -17,28 +19,40 @@ import {
 } from "react-native";
 
 const ProfileHeader = () => {
+  const router = useRouter();
   const [selectedTenant, setSelectedTenantState] = useState<any>(null);
   const [tenantList, setTenantList] = useState<any[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
+
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     const loadTenant = async () => {
       const tenants = await getTenants();
       const selected = await getSelectedTenant();
-
-      if (tenants?.length > 0) {
-        setTenantList(tenants);
-      }
-      if (selected) {
-        setSelectedTenantState(selected);
-      }
+      if (tenants?.length > 0) setTenantList(tenants);
+      if (selected) setSelectedTenantState(selected);
     };
     loadTenant();
   }, []);
 
+  useEffect(() => {
+    const fetchUnread = async () => {
+      try {
+        const res = await NotificationService.getUnreadCount();
+        setUnread(res?.data ?? 0);
+      } catch {
+        // If endpoint not available, you could fetch all and count client-side:
+        // const list = (await NotificationService.getNotifications()).data ?? [];
+        // setUnread(list.filter(n => !n.read).length);
+      }
+    };
+    fetchUnread();
+  }, []);
+
   const handleTenantSelect = async (tenant: any) => {
-    await setSelectedTenant(tenant); // ✅ persist selection
-    setSelectedTenantState(tenant);  // ✅ update UI state
+    await setSelectedTenant(tenant);
+    setSelectedTenantState(tenant);
     setModalVisible(false);
   };
 
@@ -58,13 +72,24 @@ const ProfileHeader = () => {
           </Text>
         </TouchableOpacity>
 
-        {/* Notifications */}
-        <TouchableOpacity style={styles.notificationContainer}>
+        {/* Notifications -> navigates to /notifications */}
+        <TouchableOpacity
+          style={styles.notificationContainer}
+          onPress={() => router.push("/notifications")}
+          activeOpacity={0.8}
+        >
           <MaterialIcons
             name="notifications-none"
             size={24}
             color={Colors.dark.greenText}
           />
+          {unread > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>
+                {unread > 99 ? "99+" : unread}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -75,25 +100,15 @@ const ProfileHeader = () => {
             <Text style={styles.modalTitle}>Switch Tenant</Text>
             <FlatList
               data={tenantList}
-              keyExtractor={(item, index) => index.toString()}
+              keyExtractor={(_, index) => index.toString()}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.modalItem}
                   onPress={() => handleTenantSelect(item)}
                 >
-                  <View
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 20,
-                      backgroundColor: "#eee",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      marginRight: 12,
-                    }}
-                  >
+                  <View style={styles.tenantAvatar}>
                     <Text style={{ fontWeight: "bold", color: "#555" }}>
-                      {item.Name[0]}
+                      {item.Name?.[0] ?? "?"}
                     </Text>
                   </View>
                   <View>
@@ -117,16 +132,8 @@ const ProfileHeader = () => {
 export default ProfileHeader;
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#a64cf2",
-  },
-  roleText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#555",
-  },
+  title: { fontSize: 20, fontWeight: "800", color: "#a64cf2" },
+  roleText: { fontSize: 14, fontWeight: "600", color: "#555" },
   titleContainer: {
     marginTop: hp(3),
     flexDirection: "row",
@@ -139,7 +146,22 @@ const styles = StyleSheet.create({
     borderRadius: wp(6),
     borderColor: Colors.light.greenText,
     borderWidth: 1,
+    position: "relative",
   },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: "#ef4444",
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.3)",
@@ -159,9 +181,9 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
     borderBottomWidth: 1,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 12,
+  modalTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 12 },
+  tenantAvatar: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: "#eee",
+    justifyContent: "center", alignItems: "center", marginRight: 12,
   },
 });

@@ -29,6 +29,7 @@ class AuthService {
   validate(data: any) {
     return api.post('/auth-service/api/Auth/validate', data);
   }
+  
 }
 
 export default new AuthService();

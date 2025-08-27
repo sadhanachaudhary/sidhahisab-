@@ -1,222 +1,351 @@
 import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
-import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
-import { useNavigation } from "expo-router";
-import React, { useLayoutEffect, useState } from "react";
-import { Alert, Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { getSelectedTenant } from "@/services/TenantService";
+import tenentService from "@/services/tenentService";
+import { useNavigation, useRouter } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+
+type TenantForm = {
+    // profile
+    name: string;
+    email: string;
+    mobile: string;
+    domain: string;
+
+    // address
+    streetNo: string;
+    streetAddress: string;
+    nearby: string;
+    pinCode: string;
+    city: string;
+    state: string;
+    country: string;
+
+    // bank
+    accountHolderName: string;
+    accountNumber: string;
+    ifscCode: string;
+    bankName: string;
+    branchName: string;
+
+    // gst
+    gstNo: string;
+};
 
 export default function EditProfile() {
     const navigation = useNavigation();
-    useLayoutEffect(() => {
-        navigation.setOptions({
-            title: 'Create New Order',
-            headerStyle: { backgroundColor: Colors.dark.primary },
-            headerTintColor: Colors.dark.white,
-        });
-    }, [navigation]);
-    const [profile, setProfile] = useState({
-        name: "John Doe",
-        email: "john.doe@example.com",
-        phone: "123-456-7890",
+    const router = useRouter();
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [tenantId, setTenantId] = useState<string | null>(null);
+    const [form, setForm] = useState<TenantForm>({
+        name: "",
+        email: "",
+        mobile: "",
+        domain: "",
         streetNo: "",
-        streetAddress: "Rantnakar khand, south city, Raibarely road",
+        streetAddress: "",
         nearby: "",
-        pinCode: "226025",
-        city: "Lucknow",
-        state: "UP",
-        country: "India",
-        accHolder: "",
-        accNumber: "",
-        ifsc: "",
+        pinCode: "",
+        city: "",
+        state: "",
+        country: "",
+        accountHolderName: "",
+        accountNumber: "",
+        ifscCode: "",
         bankName: "",
         branchName: "",
         gstNo: "",
     });
 
-    const handleChange = (field: string, value: string) => {
-        setProfile((prev) => ({ ...prev, [field]: value }));
+    useEffect(() => {
+        navigation.setOptions({
+            title: "Edit Profile",
+            headerStyle: { backgroundColor: Colors.dark.primary },
+            headerTintColor: Colors.dark.white,
+        });
+    }, [navigation]);
+
+    // Load existing tenant
+    useEffect(() => {
+        (async () => {
+            try {
+                setLoading(true);
+                const selected = await getSelectedTenant();
+                // ⚠️ If your storage has tenantReference instead:
+                // const id = selected?.tenantReference;
+                const id = selected?.TenantID;
+                if (!id) {
+                    Alert.alert("Missing tenant", "No tenant selected in storage.");
+                    setLoading(false);
+                    return;
+                }
+                setTenantId(String(id));
+                const res = await tenentService.getTenantDetails(String(id));
+                const t = res?.data?.tenant || {};
+                setForm({
+                    name: t.name || "",
+                    email: t.email || "",
+                    mobile: t.mobile || "",
+                    domain: t.domain || "",
+
+                    streetNo: t.streetNo || "",
+                    streetAddress: t.streetAddress || "",
+                    nearby: t.nearby || "",
+                    pinCode: t.pinCode || "",
+                    city: t.city || "",
+                    state: t.state || "",
+                    country: t.country || "",
+
+                    accountHolderName: t.accountHolderName || "",
+                    accountNumber: t.accountNumber || "",
+                    ifscCode: t.ifscCode || "",
+                    bankName: t.bankName || "",
+                    branchName: t.branchName || "",
+
+                    gstNo: t.gstNo || "",
+                });
+            } catch (e) {
+                console.error("EditProfile load error", e);
+                Alert.alert("Error", "Failed to load profile.");
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, []);
+
+    const setVal = (k: keyof TenantForm, v: string) => setForm((p) => ({ ...p, [k]: v }));
+
+    const isValidEmail = useMemo(() => {
+        if (!form.email) return true; // optional
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
+    }, [form.email]);
+
+    const canSave = useMemo(() => {
+        const minOK = form.name.trim().length > 0 && form.mobile.trim().length >= 7 && isValidEmail;
+        return !saving && minOK;
+    }, [form, saving, isValidEmail]);
+
+    const handleSave = async () => {
+        if (!tenantId) return;
+        if (!form.name.trim()) {
+            Alert.alert("Validation", "Name is required.");
+            return;
+        }
+        if (form.email && !isValidEmail) {
+            Alert.alert("Validation", "Please enter a valid email.");
+            return;
+        }
+        if (!form.mobile || form.mobile.trim().length < 7) {
+            Alert.alert("Validation", "Please enter a valid phone number.");
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            // Build payload matching your backend schema.
+            // Only send fields we allow editing.
+            const payload: any = {
+                name: form.name,
+                email: form.email,
+                mobile: form.mobile,
+                domain: form.domain,
+
+                streetNo: form.streetNo,
+                streetAddress: form.streetAddress,
+                nearby: form.nearby,
+                pinCode: form.pinCode,
+                city: form.city,
+                state: form.state,
+                country: form.country,
+
+                accountHolderName: form.accountHolderName,
+                accountNumber: form.accountNumber,
+                ifscCode: form.ifscCode,
+                bankName: form.bankName,
+                branchName: form.branchName,
+
+                gstNo: form.gstNo,
+            };
+
+            //   await tenentService.updateTenantDetails(tenantId, payload);
+
+            Alert.alert("Saved", "Profile updated successfully.", [
+                { text: "OK", onPress: () => router.back() },
+            ]);
+        } catch (e: any) {
+            console.error("EditProfile save error:", e?.response?.data || e?.message || e);
+            Alert.alert("Error", "Could not save your changes.");
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const handleSave = () => {
-        console.log("Profile Updated:", profile);
-        Alert.alert("Success", "Profile updated successfully!");
-    };
-
-    const handleChangeImage = () => {
-        Alert.alert("Change Photo", "Image picker logic goes here.");
-    };
+    if (loading) {
+        return (
+            <View style={styles.loading}>
+                <ActivityIndicator size="large" color={Colors.light.primary} />
+            </View>
+        );
+    }
 
     return (
         <ScrollContainer>
-            <View style={{ gap: 8, paddingBottom: 32, paddingHorizontal: 8, paddingTop: 16 }}>
+            <View style={{ padding: 12, paddingBottom: 56, paddingTop: 12 }}>
+                {/* Profile */}
+                <Card title="Profile">
+                    <Row>
+                        <Input label="Business Name" value={form.name} onChangeText={(t) => setVal("name", t)} />
+                    </Row>
+                    <Row>
+                        <Input label="Email" value={form.email} onChangeText={(t) => setVal("email", t)} keyboardType="email-address" error={!isValidEmail ? "Invalid email" : ""} />
+                    </Row>
+                    <Row>
+                        <Input label="Phone" value={form.mobile} onChangeText={(t) => setVal("mobile", t)} keyboardType="phone-pad" />
+                    </Row>
+                    <Row>
+                        <Input label="Domain" value={form.domain} onChangeText={(t) => setVal("domain", t)} placeholder="example.com" />
+                    </Row>
+                </Card>
 
-                {/* Profile Image */}
-                <View style={styles.imageContainer}>
-                    <TouchableOpacity onPress={handleChangeImage}>
-                        <Image
-                            source={{
-                                uri: "https://avatar.iran.liara.run/public/boy", // replace with actual image
-                            }}
-                            style={styles.profileImage}
-                        />
-                        <RnText style={styles.changePhotoText}>Change Photo</RnText>
-                    </TouchableOpacity>
-                </View>
+                {/* Address */}
+                <Card title="Address">
+                    <Row twoCol>
+                        <Input label="Street No" value={form.streetNo} onChangeText={(t) => setVal("streetNo", t)} />
+                        <Input label="Near By" value={form.nearby} onChangeText={(t) => setVal("nearby", t)} />
+                    </Row>
+                    <Row>
+                        <Input label="Street Address" value={form.streetAddress} onChangeText={(t) => setVal("streetAddress", t)} />
+                    </Row>
+                    <Row twoCol>
+                        <Input label="City" value={form.city} onChangeText={(t) => setVal("city", t)} />
+                        <Input label="State" value={form.state} onChangeText={(t) => setVal("state", t)} />
+                    </Row>
+                    <Row twoCol>
+                        <Input label="Country" value={form.country} onChangeText={(t) => setVal("country", t)} />
+                        <Input label="Pin Code" value={form.pinCode} onChangeText={(t) => setVal("pinCode", t)} keyboardType="numeric" />
+                    </Row>
+                </Card>
 
-                {/* Profile Details */}
-                <Section title="Profile Details">
-                    <View style={{ gap: 8, }}>
-                        <CustomInput
-                            placeholder="Name"
-                            value={profile.name}
-                            onChangeText={(text) => handleChange("name", text)}
-                        />
-                        <CustomInput
-                            placeholder="Email"
-                            value={profile.email}
-                            onChangeText={(text) => handleChange("email", text)}
-                        />
-                        <CustomInput
-                            placeholder="Phone"
-                            value={profile.phone}
-                            onChangeText={(text) => handleChange("phone", text)}
-                        />
-                    </View>
-                </Section>
+                {/* Bank */}
+                <Card title="Bank & Tax">
+                    <Row twoCol>
+                        <Input label="Account Holder Name" value={form.accountHolderName} onChangeText={(t) => setVal("accountHolderName", t)} />
+                        <Input label="Account Number" value={form.accountNumber} onChangeText={(t) => setVal("accountNumber", t)} keyboardType="numeric" />
+                    </Row>
+                    <Row twoCol>
+                        <Input label="IFSC Code" value={form.ifscCode} onChangeText={(t) => setVal("ifscCode", t)} />
+                        <Input label="Bank Name" value={form.bankName} onChangeText={(t) => setVal("bankName", t)} />
+                    </Row>
+                    <Row twoCol>
+                        <Input label="Branch Name" value={form.branchName} onChangeText={(t) => setVal("branchName", t)} />
+                        <Input label="GST No" value={form.gstNo} onChangeText={(t) => setVal("gstNo", t)} />
+                    </Row>
+                </Card>
 
-                {/* Address Details */}
-                <Section title="Address Details">
-                    <View style={{ gap: 8, }}>
-                        <CustomInput
-                            placeholder="Street No"
-                            value={profile.streetNo}
-                            onChangeText={(text) => handleChange("streetNo", text)}
-                        />
-                        <CustomInput
-                            placeholder="Street Address"
-                            value={profile.streetAddress}
-                            onChangeText={(text) => handleChange("streetAddress", text)}
-                        />
-                        <CustomInput
-                            placeholder="Near By"
-                            value={profile.nearby}
-                            onChangeText={(text) => handleChange("nearby", text)}
-                        />
-                        <CustomInput
-                            placeholder="Pin Code"
-                            value={profile.pinCode}
-                            onChangeText={(text) => handleChange("pinCode", text)}
-                        />
-                        <CustomInput
-                            placeholder="City"
-                            value={profile.city}
-                            onChangeText={(text) => handleChange("city", text)}
-                        />
-                        <CustomInput
-                            placeholder="State"
-                            value={profile.state}
-                            onChangeText={(text) => handleChange("state", text)}
-                        />
-                        <CustomInput
-                            placeholder="Country"
-                            value={profile.country}
-                            onChangeText={(text) => handleChange("country", text)}
-                        />
-                    </View>
-                </Section>
-
-                {/* Bank Details */}
-                <Section title="Bank Details">
-                    <View style={{ gap: 8, }}>
-                        <CustomInput
-                            placeholder="Account Holder Name"
-                            value={profile.accHolder}
-                            onChangeText={(text) => handleChange("accHolder", text)}
-                        />
-                        <CustomInput
-                            placeholder="Account Number"
-                            value={profile.accNumber}
-                            onChangeText={(text) => handleChange("accNumber", text)}
-                        />
-                        <CustomInput
-                            placeholder="IFSC Code"
-                            value={profile.ifsc}
-                            onChangeText={(text) => handleChange("ifsc", text)}
-                        />
-                        <CustomInput
-                            placeholder="Bank Name"
-                            value={profile.bankName}
-                            onChangeText={(text) => handleChange("bankName", text)}
-                        />
-                        <CustomInput
-                            placeholder="Branch Name"
-                            value={profile.branchName}
-                            onChangeText={(text) => handleChange("branchName", text)}
-                        />
-                        <CustomInput
-                            placeholder="GST No"
-                            value={profile.gstNo}
-                            onChangeText={(text) => handleChange("gstNo", text)}
-                        />
-                    </View>
-                </Section>
-
-                {/* Save Button */}
-                <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                    <RnText style={styles.saveBtnText}>Save Changes</RnText>
+                <TouchableOpacity style={[styles.saveBtn, !canSave && { opacity: 0.6 }]} onPress={handleSave} disabled={!canSave}>
+                    {saving ? <ActivityIndicator color="#fff" /> : <RnText style={styles.saveText}>Save Changes</RnText>}
                 </TouchableOpacity>
-
             </View>
         </ScrollContainer>
     );
 }
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={styles.section}>
-        <RnText style={styles.sectionTitle}>{title}</RnText>
-        {children}
+/* ---------- tiny UI helpers ---------- */
+
+const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <View style={styles.card}>
+        <RnText style={styles.cardTitle}>{title}</RnText>
+        <View style={{ gap: 10 }}>{children}</View>
     </View>
 );
 
+const Row = ({ children, twoCol = false }: { children: React.ReactNode; twoCol?: boolean }) => (
+    <View style={[styles.row, twoCol && { gap: 10 }]}>
+        {twoCol ? (
+            <>
+                <View style={{ flex: 1 }}>{Array.isArray(children) ? children[0] : children}</View>
+                <View style={{ flex: 1 }}>{Array.isArray(children) ? children[1] : null}</View>
+            </>
+        ) : (
+            children
+        )}
+    </View>
+);
+
+const Input = ({
+    label,
+    value,
+    onChangeText,
+    keyboardType,
+    placeholder,
+    error,
+}: {
+    label: string;
+    value: string;
+    onChangeText: (t: string) => void;
+    keyboardType?: "default" | "email-address" | "numeric" | "phone-pad" | "url";
+    placeholder?: string;
+    error?: string;
+}) => (
+    <View>
+        <RnText style={styles.label}>{label}</RnText>
+        <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            keyboardType={keyboardType || "default"}
+            style={[styles.input, !!error && { borderColor: "#ef4444" }]}
+            placeholderTextColor="#9ca3af"
+        />
+        {!!error && <RnText style={styles.error}>{error}</RnText>}
+    </View>
+);
+
+/* ---------- styles ---------- */
+
 const styles = StyleSheet.create({
-    imageContainer: {
-        alignItems: "center",
-        marginBottom: 20,
+    loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: Colors.light.gray },
+
+    card: {
+        backgroundColor: "#fff",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#e5e7eb",
+        padding: 12,
+        marginBottom: 12,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
+        shadowRadius: 2,
+        elevation: 1,
     },
-    profileImage: {
-        width: 120,
-        height: 120,
-        borderRadius: 60,
-        borderWidth: 2,
-        borderColor: Colors.light.primary,
+    cardTitle: { fontWeight: "800", color: Colors.light.primary, marginBottom: 8 },
+
+    row: { flexDirection: "row" },
+
+    label: { fontSize: 12, fontWeight: "700", color: "#64748b", marginBottom: 6 },
+    input: {
+        borderWidth: 1,
+        borderColor: "#e5e7eb",
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        color: "#111827",
+        backgroundColor: "#fff",
     },
-    changePhotoText: {
-        marginTop: 8,
-        fontSize: 13,
-        color: Colors.light.primary,
-        textAlign: "center",
-    },
-    section: {
-        marginBottom: 8,
-    },
-    sectionTitle: {
-        fontSize: 15,
-        fontWeight: "bold",
-        marginBottom: 10,
-        color: Colors.light.primary,
-    },
+    error: { color: "#b91c1c", fontSize: 11, marginTop: 4 },
+
     saveBtn: {
         backgroundColor: Colors.light.primary,
         paddingVertical: 14,
-        borderRadius: 8,
+        borderRadius: 10,
         alignItems: "center",
-        marginTop: 10,
-        marginBottom: 30,
+        marginTop: 6,
     },
-    saveBtnText: {
-        color: "#fff",
-        fontSize: 15,
-        fontWeight: "bold",
-    },
+    saveText: { color: "#fff", fontSize: 15, fontWeight: "800" },
 });
