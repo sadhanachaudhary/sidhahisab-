@@ -20,10 +20,10 @@ import {
 } from 'react-native';
 
 const LoginWithEmail = () => {
-  const [userName, setUserName] = useState('');
-  const [password, setPassword] = useState('');
+  const [userName, setUserName] = useState("");
+  const [password, setPassword] = useState("");
   const [secure, setSecure] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [tenantModalVisible, setTenantModalVisible] = useState(false);
@@ -73,12 +73,12 @@ const LoginWithEmail = () => {
       await setUserId(secureResponse.data.userId);
       await setUserNames(secureResponse.data.username);
       await setUserEmail(secureResponse.data.email);
-
+      await setSelectedTenant(tenants[0]);
       if (tenants.length > 1) {
         setTenantModalVisible(true);
         setTenantList(tenants);
       } else if (tenants.length === 1) {
-        await setSelectedTenant(tenants[0].TenantID);
+        await setSelectedTenant(tenants[0]);
         router.replace("/(tabs)/home");
       }
     } catch (err: any) {
@@ -209,6 +209,7 @@ const LoginWithEmail = () => {
                 Select Tenant
               </RnText>
 
+              {/* SAFER TENANT GRID */}
               <View
                 style={{
                   flexDirection: "row",
@@ -216,62 +217,69 @@ const LoginWithEmail = () => {
                   justifyContent: "space-between",
                 }}
               >
-                {tenantList.map((tenant, index) => (
-                  <TouchableOpacity
-                    key={index}
-                    style={{
-                      width: "45%",
-                      backgroundColor: "#f9f9f9",
-                      padding: 12,
-                      borderRadius: 10,
-                      marginBottom: 16,
-                      alignItems: "center",
-                      shadowColor: "#000",
-                      shadowOpacity: 0.1,
-                      shadowRadius: 4,
-                      elevation: 2,
-                    }}
-                    onPress={async () => {
-                      try {
-                        console.log("Selected tenant:", tenant);
-                        await setSelectedTenant(tenant);
-                        setTenantModalVisible(false);
-                        router.replace("/(tabs)/home");
-                      } catch (error) {
-                        console.error("Error selecting tenant:", error);
-                        router.replace("/(tabs)/home");
-                      }
-                    }}
-                  >
-                    {/* Dummy Image */}
-                    <View
+                {tenantList.map((raw: RawTenant, index: number) => {
+                  const t = normalizeTenant(raw);
+                  const key = String(t.TenantID ?? index);
+
+                  return (
+                    <TouchableOpacity
+                      key={key}
                       style={{
-                        width: 60,
-                        height: 60,
-                        borderRadius: 30,
-                        backgroundColor: "#ddd",
-                        marginBottom: 10,
-                        justifyContent: "center",
+                        width: "45%",
+                        backgroundColor: "#f9f9f9",
+                        padding: 12,
+                        borderRadius: 10,
+                        marginBottom: 16,
                         alignItems: "center",
+                        shadowColor: "#000",
+                        shadowOpacity: 0.1,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      }}
+                      activeOpacity={0.85}
+                      onPress={async () => {
+                        try {
+                          // Always store the full, normalized object
+                          await setSelectedTenant(t);
+                        } catch (error) {
+                          console.error("Error selecting tenant:", error);
+                        } finally {
+                          setTenantModalVisible(false);
+                          router.replace("/(tabs)/home");
+                        }
                       }}
                     >
-                      <RnText style={{ fontSize: 20, fontWeight: "bold", color: "#555" }}>
-                        {tenant.Name[0]}
+                      {/* Avatar */}
+                      <View
+                        style={{
+                          width: 60,
+                          height: 60,
+                          borderRadius: 30,
+                          backgroundColor: "#ddd",
+                          marginBottom: 10,
+                          justifyContent: "center",
+                          alignItems: "center",
+                        }}
+                      >
+                        <RnText style={{ fontSize: 20, fontWeight: "bold", color: "#555" }}>
+                          {initials(t.Name)}
+                        </RnText>
+                      </View>
+
+                      {/* Name */}
+                      <RnText style={{ fontSize: 16, fontWeight: "600", textAlign: "center" }}>
+                        {t?.Name || "—"}
                       </RnText>
-                    </View>
 
-                    {/* Name */}
-                    <RnText style={{ fontSize: 16, fontWeight: "600", textAlign: "center" }}>
-                      {tenant.Name}
-                    </RnText>
-
-                    {/* Role */}
-                    <RnText style={{ fontSize: 14, color: "#666", marginTop: 4 }}>
-                      {tenant.Role}
-                    </RnText>
-                  </TouchableOpacity>
-                ))}
+                      {/* Role */}
+                      <RnText style={{ fontSize: 14, color: "#666", marginTop: 4 }}>
+                        {t?.Role || ""}
+                      </RnText>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
+
             </View>
           </View>
         </Modal>
@@ -279,6 +287,29 @@ const LoginWithEmail = () => {
     </KeyboardAvoidingView>
   );
 };
+
+// put these helpers near the component (top of file)
+type RawTenant = any;
+type Tenant = { TenantID: number | string; Name?: string; Role?: string };
+
+function normalizeTenant(raw: RawTenant): Tenant {
+  // Map possible backend keys into our consistent shape
+  return {
+    TenantID: raw?.TenantID ?? raw?.tenantId ?? raw?.id ?? raw?.Id ?? 0,
+    Name: raw?.Name ?? raw?.name ?? "",
+    Role: raw?.Role ?? raw?.role ?? "",
+  };
+}
+
+function initials(name?: string) {
+  const n = (name || "").trim();
+  if (!n) return "?";
+  const parts = n.split(/\s+/);
+  const a = parts[0]?.[0] || "";
+  const b = parts.length > 1 ? parts[parts.length - 1]?.[0] || "" : "";
+  return (a + b || a).toUpperCase();
+}
+
 
 export default LoginWithEmail;
 

@@ -60,21 +60,23 @@ export default function OrderDetailsScreen() {
     const [loading, setLoading] = useState(false);
     const [printing, setPrinting] = useState(false);
 
-      const navigation = useNavigation();
-      useLayoutEffect(() => {
+    const navigation = useNavigation();
+    useLayoutEffect(() => {
         navigation.setOptions({
-          title: 'Order Details',
-          headerStyle: { backgroundColor: Colors.dark.primary },
-          headerTintColor: Colors.dark.white,
+            title: 'Order Details',
+            headerStyle: { backgroundColor: Colors.dark.primary },
+            headerTintColor: Colors.dark.white,
         });
-      }, [navigation]);
-      
+    }, [navigation]);
+
     useEffect(() => {
         if (!orderId) return;
         (async () => {
             try {
                 setLoading(true);
-                const res = await orderService.getOrderDetails(Number(orderId));
+                const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
+                const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
+                const res = await orderService.getOrderDetails(id, tenantId, Number(orderId));
                 const data = res?.data;
                 const mapped: Order = {
                     orderId: data?.orderId,

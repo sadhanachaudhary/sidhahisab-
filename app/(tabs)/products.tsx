@@ -1,11 +1,13 @@
-import AppHeader from '@/components/AppHeader';
-import RnText from '@/components/RnText';
-import { Colors } from '@/constants/Colors';
-import inventoryService from '@/services/inventoryService';
-import { hp, wp } from '@/utils/Dimensions';
-import { Entypo, MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import AppHeader from "@/components/AppHeader";
+import RnText from "@/components/RnText";
+import { Colors } from "@/constants/Colors";
+import inventoryService from "@/services/inventoryService";
+import { forceLogout } from "@/services/logoutHelper";
+import { getSelectedTenant, getUserId } from "@/services/TenantService";
+import { hp, wp } from "@/utils/Dimensions";
+import { Entypo, MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,66 +18,120 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View
-} from 'react-native';
+  View,
+} from "react-native";
+
+type APIProduct = {
+  Product_Id: number;
+  Product_Name: string;
+  Product_Price?: number | null;
+  Product_Description?: string | null;
+  Product_IsActive?: boolean | null;
+  HSNCode?: string | null;
+  UnitName?: string | null;
+  Inventory_Quantity?: number | null;
+  ImagePath?: string | null;
+  Category_Name?: string | null;
+};
+
+type PagedResponse<T> = {
+  results: T[];
+  currentPage: number;
+  pageCount: number;
+  pageSize: number;
+  rowCount: number;
+};
 
 export default function Products() {
   const router = useRouter();
+
   const featureActions = [
-    { title: 'Add New Product', icon: 'add-shopping-cart' },
-    { title: 'Download bar code', icon: 'receipt' },
-    { title: 'Import Products', icon: 'upload' },
+    { title: "Add New Product", icon: "add-shopping-cart" },
+    { title: "Download bar code", icon: "receipt" },
+    { title: "Import Products", icon: "upload" },
   ];
 
   const [modalVisible, setModalVisible] = useState(false);
-  const [search, setSearch] = useState('');
-  const [products, setProducts] = useState<any[]>([]);
-  const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+
+  const [products, setProducts] = useState<APIProduct[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // 🔹 Fetch Products
-  const fetchProducts = async () => {
+  // pagination
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [rowCount, setRowCount] = useState(0);
+  const pageSize = 10;
+
+  const fetchProducts = useCallback(async (pageNum: number) => {
     try {
       setLoading(true);
-      const response = await inventoryService.getProducts();
-      const data = await response.data;
-      console.log('Fetched products:', data);
-      setProducts(data);
-      setFilteredProducts(data);
+      const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
+      const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
+      const userId = getUserId();
+      const selectedTenant = getSelectedTenant();
+      const filterData = {
+        columns: "*",
+        pageNumber: pageNum,
+        pageSize,
+        sortData: "Product_Name desc",
+        searchParams: "[]",
+        tableName: "",
+        sortBy: "ASC",
+        qID: 0,
+      };
+      const response = await inventoryService.getProducts(filterData, id, tenantId);
+      const data: PagedResponse<APIProduct> = response?.data ?? {
+        results: [],
+        currentPage: pageNum,
+        pageCount: 1,
+        pageSize,
+        rowCount: 0,
+      };
+
+      setProducts(data.results ?? []);
+      setPage(data.currentPage ?? pageNum);
+      setPageCount(data.pageCount ?? 1);
+      setRowCount(data.rowCount ?? (data.results?.length ?? 0));
     } catch (error) {
-      console.error('Error fetching products:', error);
+      await forceLogout();
+      console.error("Error fetching products:", error);
+      // Alert.alert("Error", "Failed to load products");
+      throw new Error("Failed to fetch products");
+
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchProducts();
   }, []);
 
-  // 🔍 Search filter
-const handleSearch = (text: string) => {
-  const keyword = text.toLowerCase();
-  const filtered = products.filter((product) =>
-    product.name?.toLowerCase().includes(keyword)
-  );
-  setFilteredProducts(filtered);
-};
+  useEffect(() => {
+    fetchProducts(1);
+  }, [fetchProducts]);
 
+  // search in current page results
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter((p) => {
+      const name = (p.Product_Name ?? "").toLowerCase();
+      const cat = (p.Category_Name ?? "").toLowerCase();
+      return name.includes(q) || cat.includes(q);
+    });
+  }, [products, search]);
 
   // Reusable Button
   function ActionButton({
     title,
     onPress,
-    type = 'primary',
+    type = "primary",
   }: {
     title: string;
     onPress?: () => void;
-    type?: 'primary' | 'success';
+    type?: "primary" | "success";
   }) {
     return (
       <TouchableOpacity
-        style={[styles.btn, type === 'success' && styles.addBtn]}
+        style={[styles.btn, type === "success" && styles.addBtn]}
         onPress={onPress}
       >
         <RnText style={styles.btnText}>{title}</RnText>
@@ -83,49 +139,77 @@ const handleSearch = (text: string) => {
     );
   }
 
-  // FlatList Item
-  const renderItem = ({ item }: { item: any }) => {
+  // Item card
+  const renderItem = ({ item }: { item: APIProduct }) => {
+    const fallbackImg =
+      "https://www.sidhahisab.com/assets/images/productdummy.png";
+    // If you have a CDN path for ImagePath, prepend it here
+    const img = item.ImagePath ? fallbackImg /* replace with `${CDN}/${item.ImagePath}` */ : fallbackImg;
+
     return (
       <View style={styles.card}>
-        {/* Top Row */}
+        {/* TOP: Image + content + actions */}
         <View style={styles.topRow}>
-          {/* Checkbox + Image */}
-          <View style={styles.leftRow}>
-            {/* <MaterialIcons
-              name="check-box-outline-blank"
-              size={22}
-              color="#888"
-            /> */}
-            <Image
-              source={{
-                uri:
-                  item.imageUrl ||
-                  "https://www.sidhahisab.com/assets/images/productdummy.png",
-              }}
-              style={styles.image}
-            />
+          <Image source={{ uri: img }} style={styles.image} />
+
+          <View style={styles.midCol}>
+            <RnText style={styles.productName} numberOfLines={1}>
+              {item.Product_Name}
+            </RnText>
+            {!!item.Category_Name && (
+              <RnText style={styles.category} numberOfLines={1}>
+                {item.Category_Name}
+              </RnText>
+            )}
+            {!!item.Product_Description && item.Product_Description !== "null" && (
+              <RnText style={styles.productDesc} numberOfLines={2}>
+                {item.Product_Description}
+              </RnText>
+            )}
+
+            <View style={styles.priceRow}>
+              <RnText style={styles.priceText}>
+                ₹ {item.Product_Price ?? 0}
+              </RnText>
+              {item.Product_IsActive !== null && item.Product_IsActive !== undefined && (
+                <View
+                  style={[
+                    styles.badge,
+                    { backgroundColor: item.Product_IsActive ? "#e8f7ef" : "#f3f4f6" },
+                  ]}
+                >
+                  <RnText
+                    style={[
+                      styles.badgeText,
+                      { color: item.Product_IsActive ? "#10b981" : "#64748b" },
+                    ]}
+                  >
+                    {item.Product_IsActive ? "Active" : "Inactive"}
+                  </RnText>
+                </View>
+              )}
+            </View>
           </View>
 
-          {/* Name + Description */}
-          <View style={styles.midRow}>
-            <RnText style={styles.productName}>{item.name}</RnText>
-            {item.description ? (
-              <RnText style={styles.productDesc}>{item.description}</RnText>
-            ) : null}
-          </View>
-          {/* Action buttons (edit/delete) */}
-          <View style={styles.actionRow}>
+          <View style={styles.actionsCol}>
             <TouchableOpacity
-              onPress={() => router.push({ pathname: '/products/AddProductFormScreen', params: { id: item.productId } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/products/AddProductFormScreen",
+                  params: { mode: "edit", productId: String(item.Product_Id) },
+                })
+              }
               style={styles.iconButton}
+              activeOpacity={0.8}
             >
-              <MaterialIcons name="edit" size={20} color={Colors.light.primary} />
+              <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
             </TouchableOpacity>
+
             <TouchableOpacity
               onPress={() =>
                 Alert.alert(
                   "Delete Product",
-                  `Are you sure you want to delete "${item.name}"?`,
+                  `Are you sure you want to delete "${item.Product_Name}"?`,
                   [
                     { text: "Cancel", style: "cancel" },
                     {
@@ -133,10 +217,10 @@ const handleSearch = (text: string) => {
                       style: "destructive",
                       onPress: async () => {
                         try {
-                          await inventoryService.deleteProduct(item.productId);
-                          setProducts((prev) => prev.filter((p) => p.productId !== item.productId));
-                          setFilteredProducts((prev) => prev.filter((p) => p.productId !== item.productId));
-                          Alert.alert("Deleted", "Product removed successfully!");
+                          await inventoryService.deleteProduct(String(item.Product_Id));
+                          setProducts((prev) =>
+                            prev.filter((p) => p.Product_Id !== item.Product_Id)
+                          );
                         } catch (error) {
                           console.error("Error deleting product:", error);
                           Alert.alert("Error", "Could not delete product");
@@ -146,43 +230,40 @@ const handleSearch = (text: string) => {
                   ]
                 )
               }
-              style={styles.iconButton}
+              style={[styles.iconButton, { marginTop: 8 }]}
+              activeOpacity={0.8}
             >
-              <MaterialIcons name="delete" size={20} color="red" />
+              <MaterialIcons name="delete" size={18} color="#ef4444" />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Bottom Row */}
+        {/* BOTTOM: chips */}
         <View style={styles.bottomRow}>
-          <View style={styles.infoItem}>
-            {/* <MaterialIcons name="attach-money" size={16} color="#444" /> */}
-            <RnText style={styles.infoText}>₹ {item.price}</RnText>
+          <View style={styles.chip}>
+            <RnText style={styles.chipLabel}>HSN</RnText>
+            <RnText style={styles.chipValue}>{item.HSNCode || "—"}</RnText>
           </View>
 
-          <View style={styles.infoItem}>
-            {/* <MaterialIcons name="confirmation-number" size={16} color="#444" /> */}
-            <RnText style={styles.infoText}>{item.sku || "—"}</RnText>
+          <View style={styles.chip}>
+            <RnText style={styles.chipLabel}>Unit</RnText>
+            <RnText style={styles.chipValue}>{item.UnitName || "—"}</RnText>
           </View>
 
-          <View style={styles.infoItem}>
-            {/* <MaterialIcons name="inventory" size={16} color="#444" /> */}
-            <RnText style={styles.infoText}>Qty: {item.quantity ?? 0}</RnText>
-          </View>
-
-          <View style={[styles.infoItem, { width: 20 }]}>
-            {/* <MaterialIcons name="qr-code" size={16} color="#444" />
-            <RnText style={styles.infoText}>HSN: {item.hsnCode || "—"}</RnText> */}
+          <View style={styles.chip}>
+            <RnText style={styles.chipLabel}>Qty</RnText>
+            <RnText style={styles.chipValue}>
+              {item.Inventory_Quantity ?? 0}
+            </RnText>
           </View>
         </View>
       </View>
     );
   };
 
-
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
-      {/* Floating Add Button */}
+      {/* Floating Add */}
       <TouchableOpacity
         style={styles.floatingButton}
         onPress={() => setModalVisible(true)}
@@ -195,26 +276,19 @@ const handleSearch = (text: string) => {
         <AppHeader />
       </View>
 
-      {/* Search Bar */}
-<View style={[styles.topBar, { paddingHorizontal: 16 }]}>
-  <TextInput
-    placeholder="Search by Product Name"
-    style={styles.searchInput}
-    value={search}
-    onChangeText={(text) => {
-      setSearch(text);
-      handleSearch(text); // pass the text for filtering
-    }}
-  />
-</View>
-
+      {/* Search */}
+      <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
+        <TextInput
+          placeholder="Search by Product or Category"
+          style={styles.searchInput}
+          value={search}
+          onChangeText={setSearch}
+        />
+      </View>
 
       {/* Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
-        <Pressable
-          onPress={() => setModalVisible(false)}
-          style={styles.modalBackdrop}
-        >
+        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
             {featureActions.map((action, idx) => (
               <TouchableOpacity
@@ -222,8 +296,8 @@ const handleSearch = (text: string) => {
                 style={styles.modalItem}
                 onPress={() => {
                   setModalVisible(false);
-                  if (action.title === 'Add New Product') {
-                    router.push('/products/AddProductFormScreen');
+                  if (action.title === "Add New Product") {
+                    router.push("/products/AddProductFormScreen");
                   }
                 }}
               >
@@ -240,149 +314,166 @@ const handleSearch = (text: string) => {
         </Pressable>
       </Modal>
 
-      {/* Product List */}
+      {/* List */}
       {loading ? (
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+        <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
       ) : (
-        <FlatList
-          data={filteredProducts}
-          keyExtractor={(item) => item.productId?.toString()}
-          renderItem={renderItem}
-          ListEmptyComponent={
-            <View style={styles.emptyRow}>
-              <RnText style={styles.emptyText}>No products found</RnText>
+        <>
+          <FlatList
+            data={filteredProducts}
+            keyExtractor={(item) => String(item.Product_Id)}
+            renderItem={renderItem}
+            ListEmptyComponent={
+              <View style={styles.emptyRow}>
+                <RnText style={styles.emptyText}>No products found</RnText>
+              </View>
+            }
+            contentContainerStyle={styles.listContainer}
+          />
+
+          {/* Pagination */}
+          <View style={styles.pagination}>
+            <RnText style={styles.pageMeta}>
+              Page {page} of {pageCount} · {rowCount} products
+            </RnText>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <TouchableOpacity
+                disabled={page <= 1}
+                onPress={() => fetchProducts(page - 1)}
+                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+              >
+                <RnText style={styles.pageBtnText}>Prev</RnText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={page >= pageCount}
+                onPress={() => fetchProducts(page + 1)}
+                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
+              >
+                <RnText style={styles.pageBtnText}>Next</RnText>
+              </TouchableOpacity>
             </View>
-          }
-          contentContainerStyle={styles.listContainer}
-        />
+          </View>
+        </>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 2,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    paddingLeft: 12,
-    paddingRight: 12,
-    backgroundColor: '#f9f9f9',
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  leftRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginRight: 10,
-  },
-  image: {
-    width: 48,
-    height: 48,
-    
-    borderRadius: 6,
-    resizeMode: "contain",
-  },
-  midRow: {
-    flex: 1,
-  },
-  productName: {
-    color: Colors.light.primary,
-    fontWeight: "bold",
-    fontSize: 15,
-  },
-  productDesc: {
-    fontSize: 13,
-    color: "#777",
-  },
-  menuButton: {
-    padding: 6,
-  },
-  bottomRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 6,
-    marginLeft: 8,
-  },
-  infoItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  infoText: {
-    fontSize: 13,
-    color: "#333",
-    fontWeight: "700",
-  },
   listContainer: {
     padding: wp(3),
     paddingBottom: hp(5),
   },
 
-  productCard: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: wp(4),
-    marginBottom: hp(2),
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
+  // Card
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#eee",
+    padding: 12,
+    marginHorizontal: 10,
+    marginBottom: 12,
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
     shadowRadius: 3,
+    elevation: 1,
   },
-
-  productImage: {
-    width: '100%',
-    height: 120,
+  topRow: { flexDirection: "row", alignItems: "flex-start" },
+  image: {
+    width: 56,
+    height: 56,
     borderRadius: 8,
-    marginBottom: hp(1),
-    resizeMode: 'cover',
+    resizeMode: "cover",
+    marginRight: 10,
+    backgroundColor: "#f3f4f6",
   },
+  midCol: { flex: 1, minHeight: 64 },
+  productName: { color: Colors.light.primary, fontWeight: "800", fontSize: 15 },
+  category: { color: "#64748b", fontWeight: "700", fontSize: 12, marginTop: 2 },
+  productDesc: { fontSize: 12, color: "#6b7280", marginTop: 2 },
 
-
-
-  productPrice: {
-    color: 'green',
-    fontWeight: '600',
-    marginBottom: 4,
-    fontSize: 14,
+  priceRow: {
+    marginTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
+  priceText: { fontSize: 16, fontWeight: "800", color: Colors.light.primary },
 
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  badgeText: { fontSize: 11, fontWeight: "700" },
 
-
-  actionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: 6,
-  },
+  actionsCol: { marginLeft: 8, alignItems: "flex-end" },
   iconButton: {
-    marginLeft: 8,
-    padding: 4,
-    borderRadius: 6,
-    backgroundColor: '#f2f2f2',
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: "#f3f4f6",
   },
 
+  bottomRow: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: "#f8fafc",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  chipLabel: {
+    fontSize: 11,
+    color: "#6b7280",
+    marginRight: 6,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  chipValue: { fontSize: 12, color: "#111827", fontWeight: "600" },
+
+  // Header & Search
+  topBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    padding: 10,
+    gap: 10,
+    alignItems: "center",
+  },
+  searchInput: {
+    flex: 1,
+    height: 42,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    paddingLeft: 12,
+    paddingRight: 12,
+    borderRadius: 20,
+    backgroundColor: "#f9f9f9",
+  },
+
+  // Buttons
+  btn: { backgroundColor: "#007bff", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 6 },
+  addBtn: { backgroundColor: "#28a745" },
+  btnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+
+  // Floating +
   floatingButton: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 20,
     right: 20,
     backgroundColor: Colors.light.primary,
     width: 60,
     height: 60,
     borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.5,
@@ -390,65 +481,49 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
-  topBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: 10,
-    gap: 10,
-    alignItems: 'center',
-  },
-  searchInput: {
-    flex: 1,
-    height: 42,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    paddingLeft: 12,
-    paddingRight: 12,
-    borderRadius: 20,
-    backgroundColor: '#f9f9f9',
-  },
-
-  btn: {
-    backgroundColor: '#007bff',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 6,
-  },
-  addBtn: {
-    backgroundColor: '#28a745',
-  },
-  btnText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-
+  // Modal
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'flex-end',
+    backgroundColor: "rgba(0,0,0,0.3)",
+    justifyContent: "flex-end",
   },
   modalSheet: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 20,
   },
   modalItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 14,
-    borderBottomColor: '#eee',
+    borderBottomColor: "#eee",
     borderBottomWidth: 1,
   },
 
-  emptyRow: {
-    alignItems: 'center',
-    marginTop: 20,
+  // Empty
+  emptyRow: { alignItems: "center", marginTop: 20 },
+  emptyText: { color: "#999", fontSize: 14, fontStyle: "italic" },
+
+  // Pagination
+  pagination: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 74,
   },
-  emptyText: {
-    color: '#999',
-    fontSize: 14,
-    fontStyle: 'italic',
+  pageMeta: { color: "#475569", fontSize: 12 },
+  pageBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
   },
+  pageBtnDisabled: { opacity: 0.5 },
+  pageBtnText: { fontWeight: "700", color: "#0f172a" },
 });

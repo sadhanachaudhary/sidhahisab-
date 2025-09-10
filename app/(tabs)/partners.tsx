@@ -5,7 +5,7 @@ import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
 import { Entypo, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,155 +15,230 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
+
+type APICustomer = {
+  CustomerId: number;
+  CustomerName: string | null;
+  Email?: string | null;
+  Phone?: string | null;
+  Address?: string | null;
+  BillingAddress?: string | null;
+  ShippingAddress?: string | null;
+  ImageURL?: string | null;
+  IsDeleted?: boolean | null;
+  IsActive?: boolean | null;
+  CustomerType?: string | null;
+};
+
+type PagedResponse<T> = {
+  results: T[];
+  currentPage: number;
+  pageCount: number;
+  pageSize: number;
+  rowCount: number;
+};
 
 export default function Partners() {
   const router = useRouter();
+
   const [search, setSearch] = useState('');
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [filteredCustomers, setFilteredCustomers] = useState<any[]>([]);
-  const [modalVisible, setModalVisible] = useState(false);
+  const [customers, setCustomers] = useState<APICustomer[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // pagination
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [rowCount, setRowCount] = useState(0);
+  const pageSize = 50;
+
+  const [modalVisible, setModalVisible] = useState(false);
+
   const featureActions = [
-    { title: 'Add New Customer', icon: 'add-shopping-cart' },
-    { title: 'Excel Template', icon: 'file-download' },
-    { title: 'Import Customers', icon: 'upload' },
+    { title: 'Add New Customer', icon: 'add-shopping-cart' as const },
+    { title: 'Excel Template', icon: 'file-download' as const },
+    { title: 'Import Customers', icon: 'upload' as const },
   ];
 
-  // 🔹 Fetch Customers from API
-  const fetchCustomers = async () => {
+  const fetchCustomers = useCallback(async (pageNumber: number) => {
     try {
       setLoading(true);
-      const response = await inventoryService.getCustomers();
-      const data = await response.data;
-      console.log(data);
-      setCustomers(data);
-      setFilteredCustomers(data);
+      const id = '2f77522d-48bf-458b-d8e9-08dd34668e41';
+      const tenantId = 'c6142cc8-4977-4b2f-92bf-b5f89a94a8fa';
+      const filterData = {
+        columns: '*',
+        pageNumber,
+        pageSize,
+        sortData: '',
+        additionalWhere: "(IsDeleted LIKE '0')",
+        searchParams: '[]',
+        tableName: '',
+        sortBy: 'DESC',
+        qID: 0,
+      };
+
+      const res = await inventoryService.getCustomers(filterData, id, tenantId);
+      const data: PagedResponse<APICustomer> = res?.data ?? {
+        results: [],
+        currentPage: pageNumber,
+        pageCount: 1,
+        pageSize,
+        rowCount: 0,
+      };
+
+      // Some backends return 0 for single-page; guard it
+      const pc = data.pageCount && data.pageCount > 0 ? data.pageCount : 1;
+
+      setCustomers(data.results ?? []);
+      setPage(data.currentPage ?? pageNumber);
+      setPageCount(pc);
+      setRowCount(data.rowCount ?? data.results?.length ?? 0);
     } catch (error) {
       console.error('Error fetching customers:', error);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchCustomers();
   }, []);
 
-  const handleSearch = () => {
-    const keyword = search.toLowerCase();
-    const filtered = customers.filter((customer) =>
-      customer.name?.toLowerCase().includes(keyword)
-    );
-    setFilteredCustomers(filtered);
+  useEffect(() => {
+    fetchCustomers(1);
+  }, [fetchCustomers]);
+
+  // Search within the current page
+  const filteredCustomers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter((c) => {
+      const name = (c.CustomerName ?? '').toLowerCase();
+      const email = (c.Email ?? '').toLowerCase();
+      const phone = (c.Phone ?? '').toLowerCase();
+      return name.includes(q) || email.includes(q) || phone.includes(q);
+    });
+  }, [customers, search]);
+
+  const handleDelete = async (customerId: number) => {
+    Alert.alert('Delete Customer', 'Are you sure you want to delete this customer?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setLoading(true);
+            await inventoryService.deleteCustomer(String(customerId));
+            setCustomers((prev) => prev.filter((c) => c.CustomerId !== customerId));
+          } catch (error) {
+            console.error('Error deleting customer:', error);
+            Alert.alert('Error', 'Failed to delete customer.');
+          } finally {
+            setLoading(false);
+          }
+        },
+      },
+    ]);
   };
 
-
-  const renderItem = ({ item }: { item: any }) => (
+  const renderItem = ({ item }: { item: APICustomer }) => (
     <TouchableOpacity
       style={styles.card}
       activeOpacity={0.9}
-      onPress={() => router.push({ pathname: '/partners/customerDetails', params: { id: item.customerId } })}
+      onPress={() =>
+        router.push({
+          pathname: '/partners/customerDetails',
+          params: { id: String(item.CustomerId) },
+        })
+      }
     >
-      {/* Profile Avatar */}
-      <View style={styles.avatar}>
+      {/* Avatar */}
+      <View
+        style={[
+          styles.avatar,
+          { backgroundColor: Colors.light.primary, opacity: item.IsActive === false ? 0.5 : 1 },
+        ]}
+      >
         <RnText style={styles.avatarText}>
-          {item.name?.charAt(0)?.toUpperCase()}
+          {(item.CustomerName ?? 'U').trim().charAt(0).toUpperCase()}
         </RnText>
       </View>
 
       {/* Info */}
-      <View style={{ flex: 1, alignItems: 'flex-start', gap: 4, marginLeft: 8 }}>
+      <View style={styles.infoCol}>
         <RnText style={styles.customerName} numberOfLines={1}>
-          {item.name}
+          {item.CustomerName ?? '—'}
         </RnText>
-        <RnText style={styles.customerDetail} numberOfLines={1}>
-          {item.phone || "—"}
-        </RnText>
-        <RnText style={styles.customerDetail} numberOfLines={1}>
-          {item.email || "—"}
-        </RnText>
+
+        <View style={styles.metaRow}>
+          <RnText style={styles.metaText} numberOfLines={1}>
+            {item.Phone || '—'}
+          </RnText>
+          <RnText style={[styles.metaText, styles.dot]}>•</RnText>
+          <RnText style={styles.metaText} numberOfLines={1}>
+            {item.Email || '—'}
+          </RnText>
+        </View>
+
+        {!!item.CustomerType && (
+          <View style={styles.badge}>
+            <RnText style={styles.badgeText}>{item.CustomerType}</RnText>
+          </View>
+        )}
       </View>
 
-      {/* Action Buttons */}
+      {/* Actions */}
       <View style={styles.actionContainer}>
         <TouchableOpacity
-          onPress={() => router.push({ pathname: '/partners/AddCustomerFormScreen', params: { id: item.customerId } })}
+          onPress={() =>
+            router.push({
+              pathname: '/partners/AddCustomerFormScreen',
+              params: { id: String(item.CustomerId) },
+            })
+          }
           style={styles.actionBtn}
+          activeOpacity={0.8}
         >
-          <MaterialIcons name="edit" size={20} color="#007bff" />
+          <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => handleDelete(item.customerId)}
+          onPress={() => handleDelete(item.CustomerId)}
           style={[styles.actionBtn, { marginLeft: 8 }]}
+          activeOpacity={0.8}
         >
-          <MaterialIcons name="delete" size={20} color="#d9534f" />
+          <MaterialIcons name="delete" size={18} color="#d9534f" />
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
 
-
-  const handleDelete = async (customerId: string) => {
-    Alert.alert(
-      "Delete Customer",
-      "Are you sure you want to delete this customer?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setLoading(true);
-              await inventoryService.deleteCustomer(customerId);
-              Alert.alert("Success", "Customer deleted successfully!");
-              setLoading(false);
-              setCustomers((prev) => prev.filter(c => c.customerId !== customerId));
-              setFilteredCustomers((prev) => prev.filter(c => c.customerId !== customerId));
-            } catch (error) {
-              console.error("Error deleting customer:", error);
-              Alert.alert("Error", "Failed to delete customer.");
-            }
-          }
-        }
-      ]
-    );
-  };
-
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.light.background, }}>
+    <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
       {/* Floating Add Button */}
-      <TouchableOpacity
-        style={styles.floatingButton}
-        onPress={() => setModalVisible(true)}
-      >
+      <TouchableOpacity style={styles.floatingButton} onPress={() => setModalVisible(true)}>
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
       <View style={{ paddingHorizontal: 16 }}>
         <AppHeader />
       </View>
+
       {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
         <TextInput
-          placeholder="Search by Customer Name"
+          placeholder="Search by name, email or phone"
           style={styles.searchInput}
           value={search}
           onChangeText={setSearch}
         />
-        <ActionButton title="Search" onPress={handleSearch} />
+        <TouchableOpacity style={styles.searchBtn} onPress={() => {}}>
+          <MaterialIcons name="search" size={18} color="#fff" />
+          <RnText style={styles.searchBtnText}>Search</RnText>
+        </TouchableOpacity>
       </View>
 
-      {/* Modal for Floating Actions */}
+      {/* Actions Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
-        <Pressable
-          onPress={() => setModalVisible(false)}
-          style={styles.modalBackdrop}
-        >
+        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
             {featureActions.map((action, idx) => (
               <TouchableOpacity
@@ -177,7 +252,7 @@ export default function Partners() {
                 }}
               >
                 <MaterialIcons
-                  name={action.icon as any}
+                  name={action.icon}
                   size={22}
                   color={Colors.light.primary}
                   style={{ marginRight: 10 }}
@@ -189,57 +264,58 @@ export default function Partners() {
         </Pressable>
       </Modal>
 
-      {/* Customer Table */}
+      {/* List */}
       {loading ? (
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+        <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
       ) : (
-        <View style={{ flex: 1, }}>
-          <ScrollContainer>
-            <FlatList
-              data={filteredCustomers}
-              keyExtractor={(item) => item.customerId?.toString()}
-              renderItem={renderItem}
-              ListEmptyComponent={
-                <View style={styles.emptyRow}>
-                  <RnText style={styles.emptyText}>No customers found</RnText>
-                </View>
-              }
-              contentContainerStyle={{ paddingBottom: 80 }}
-            />
+        <ScrollContainer>
+          <FlatList
+            data={filteredCustomers}
+            keyExtractor={(item) => String(item.CustomerId)}
+            renderItem={renderItem}
+            contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 92, paddingTop: 4 }}
+            ListEmptyComponent={
+              <View style={styles.emptyRow}>
+                <RnText style={styles.emptyText}>No customers found</RnText>
+              </View>
+            }
+          />
 
-          </ScrollContainer>
-        </View>
+          {/* Pagination */}
+          <View style={styles.pagination}>
+            <RnText style={styles.pageMeta}>
+              Page {page} of {pageCount} · {rowCount} customers
+            </RnText>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                disabled={page <= 1}
+                onPress={() => fetchCustomers(page - 1)}
+                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+              >
+                <RnText style={styles.pageBtnText}>Prev</RnText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={page >= pageCount}
+                onPress={() => fetchCustomers(page + 1)}
+                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
+              >
+                <RnText style={styles.pageBtnText}>Next</RnText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ScrollContainer>
       )}
-
     </View>
   );
 }
 
-// Action Button Component
-function ActionButton({
-  title,
-  onPress,
-  type = 'primary',
-}: {
-  title: string;
-  onPress?: () => void;
-  type?: 'primary' | 'success';
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.btn, type === 'success' && styles.addBtn]}
-      onPress={onPress}
-    >
-      <RnText style={styles.btnText}>{title}</RnText>
-    </TouchableOpacity>
-  );
-}
-
+/* ---------------- styles ---------------- */
 const styles = StyleSheet.create({
+  // Top bar
   topBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    padding: 10,
+    paddingVertical: 10,
     gap: 10,
     alignItems: 'center',
   },
@@ -248,65 +324,89 @@ const styles = StyleSheet.create({
     height: 42,
     borderWidth: 1,
     borderColor: '#ddd',
-    paddingLeft: 40,
+    paddingLeft: 12,
     paddingRight: 12,
     borderRadius: 20,
     backgroundColor: '#f9f9f9',
   },
-  btn: {
-    backgroundColor: '#007bff',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 6,
-  },
-  addBtn: {
-    backgroundColor: '#28a745',
-  },
-  btnText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  rowHeader: {
+  searchBtn: {
     flexDirection: 'row',
-    backgroundColor: '#f1f1f1',
-    paddingVertical: 10,
-    paddingHorizontal: 5,
-  },
-  row: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 5,
-    borderBottomWidth: 0.5,
-    borderColor: '#ccc',
-  },
-  headerCell: {
-    width: 140,
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-  cell: {
-    width: 140,
-    fontSize: 13,
-  },
-  emptyRow: {
     alignItems: 'center',
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    gap: 6,
   },
-  emptyText: {
-    color: '#999',
-    fontSize: 14,
-    fontStyle: 'italic',
+  searchBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+
+  // Card
+  card: {
+    width: '100%',
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#eee',
+    padding: 12,
+    marginBottom: 12,
+    alignItems: 'flex-start',
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  avatarText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  infoCol: { flex: 1, gap: 4 },
+  customerName: { fontSize: 16, fontWeight: '800', color: '#111827' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  metaText: { fontSize: 12, color: '#475569', maxWidth: '48%' },
+  dot: { color: '#cbd5e1' },
+
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#eef2ff',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginTop: 2,
+    borderWidth: 1,
+    borderColor: '#e0e7ff',
+  },
+  badgeText: { color: Colors.light.primary, fontSize: 11, fontWeight: '700' },
+
+  actionContainer: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
+  actionBtn: { padding: 6, borderRadius: 8, backgroundColor: '#f3f4f6' },
+
+  // Floating +
   floatingButton: {
     position: 'absolute',
-    bottom: 30,
-    right: 30,
+    bottom: 24,
+    right: 20,
     backgroundColor: Colors.light.primary,
-    padding: 18,
-    borderRadius: 50,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.5,
     elevation: 5,
     zIndex: 10,
   },
+
+  // Modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.3)',
@@ -318,7 +418,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 16,
     padding: 20,
   },
-
   modalItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,69 +425,31 @@ const styles = StyleSheet.create({
     borderBottomColor: '#eee',
     borderBottomWidth: 1,
   },
-  card: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#eee',
-    padding: 12,
-    marginBottom: 16,
-    width: 350,
-    alignItems: 'flex-start',
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
 
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Colors.light.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  avatarText: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-    color: '#333',
-    textAlign: 'center',
-  },
-  customerDetail: {
-    fontSize: 12,
-    color: '#666',
-    textAlign: 'center',
-  },
+  // Empty
+  emptyRow: { alignItems: 'center', marginTop: 24 },
+  emptyText: { color: '#999', fontSize: 14, fontStyle: 'italic' },
 
-  searchWrapper: {
+  // Pagination
+  pagination: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    margin: 12,
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 74,
   },
-  searchIcon: {
-    position: 'absolute',
-    left: 16,
-    color: '#999',
-  },
-  actionContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  actionBtn: {
-    padding: 6,
+  pageMeta: { color: '#475569', fontSize: 12 },
+  pageBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#f1f5f9',
     borderRadius: 8,
-    backgroundColor: "#f5f5f5",
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
   },
-
-
+  pageBtnDisabled: { opacity: 0.5 },
+  pageBtnText: { fontWeight: '700', color: '#0f172a' },
 });

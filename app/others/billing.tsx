@@ -12,16 +12,17 @@ import {
 
 
 export default function Billing() {
-      const navigation = useNavigation();
-    
-      useLayoutEffect(() => {
-        navigation.setOptions({ title: "Billing",headerStyle: {
-                    backgroundColor: Colors.dark.primary, // Customize this
-                  },
-                  headerTintColor: Colors.dark.white, // Customize this
-                 });
-      }, [navigation]);
-    
+    const navigation = useNavigation();
+
+    useLayoutEffect(() => {
+        navigation.setOptions({
+            title: "Billing", headerStyle: {
+                backgroundColor: Colors.dark.primary, // Customize this
+            },
+            headerTintColor: Colors.dark.white, // Customize this
+        });
+    }, [navigation]);
+
     return (
         <ScrollContainer>
             <View style={{ padding: 16, gap: 16 }}>

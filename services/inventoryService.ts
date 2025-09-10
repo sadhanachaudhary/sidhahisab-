@@ -9,8 +9,14 @@ class inventoryService {
         });
     }
 
-    getCustomers() {
-        return api.get("/inventory-service/api/Customer/GetAll");
+    getCustomers(data: any, id: string, tenantId: string) {
+        return api.post("/inventory-service/api/Inventory/global/Customer-info", data, {
+            headers: {
+                id: id,
+                "X-Tenant-ID": tenantId,
+                "Content-Type": "application/json"
+            },
+        });
     }
 
     getCustomerById(customerId: string) {
@@ -25,24 +31,47 @@ class inventoryService {
         return api.delete(`/inventory-service/api/Customer?customerId=${customerId}`);
     }
 
-    getProducts() {
-        return api.get("/inventory-service/api/Product/GetAll");
-    }
-
-    getProductById(productId: string) {
-        return api.get(`/inventory-service/api/Product/GetById?id=${productId}`);
-    }
-
-    // Product APIs
-    createProduct(data: any) {
-        return api.post("/inventory-service/api/Product/Create", data, {
-            headers: { "Content-Type": "multipart/form-data" }
+    getProducts(data: any, id: string, tenantId: string) {
+        return api.post("/inventory-service/api/Inventory/global/Products-info", data, {
+            headers: {
+                id: id,
+                "X-Tenant-ID": tenantId,
+                "Content-Type": "application/json"
+            },
         });
     }
 
-    updateProduct(productId: string, data: any) {
+    getProductById(id:string,tenantId:string,filterData: any) {
+        return api.post(`/inventory-service/api/Inventory/global/GetProductDetails-info`, filterData,{
+            headers: {
+                "Content-Type": "application/json"
+                ,"Accept": "application/json",
+                "id": id,
+                "X-Tenant-ID": tenantId
+            },
+        });
+    }
+
+    // Product APIs
+    createProduct(id: string, tenantId: string, data: any) {
+        return api.post("/inventory-service/api/Product/Create", data, {
+            headers: {
+                "Content-Type": "multipart/form-data",
+                "Accept": "application/json",
+                "id": id,
+                "X-Tenant-ID": tenantId
+            }
+        });
+    }
+
+    updateProduct(id: string, tenantId: string, productId: string, data: any) {
         return api.put(`/inventory-service/api/Product/Updatedby/${productId}`, data, {
-            headers: { "Content-Type": "multipart/form-data" },
+            headers: {
+                "Content-Type": "multipart/form-data",
+                "Accept": "application/json",
+                "id": id,
+                "X-Tenant-ID": tenantId
+            },
         });
     }
 

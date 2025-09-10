@@ -8,7 +8,7 @@ import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import * as Print from "expo-print";
 import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,89 +22,190 @@ import {
   View,
 } from "react-native";
 
+/* =========================
+   Types
+========================= */
 type APIOrder = {
-  orderId: number;
-  orderNumber?: string | null;
-  customerId?: number | null;
-  customerName?: string | null; // if backend includes it
-  orderDate?: string | null;
-  status?: string | null;
-  grandTotal?: number | null;
-  totalAmount?: number | null;
+  OrderId: number;
+  OrderNumber?: string | null;
+  TokenNo?: string | null;
+  CustomerId?: number | null;
+  CustomerName?: string | null;
+  Email?: string | null;
+  OrderDate?: string | null;
+  TotalAmount?: number | null;
+  Status?: string | null;
+  ShippingAddress?: string | null;
+  BillingAddress?: string | null;
+  PaymentMode?: string | null;
+  PaymentStatus?: string | null;
+  Estimate_No?: string | null;
+  Expiry_Date?: string | null;
+  TotalDiscount?: number | null;
+  TotalTax?: number | null;
+  GrandTotal?: number | null;
+  OrderType?: string | null;
+  Currency?: string | null;
+  CurrencyRate?: number | null;
+  Customfields?: any; // can be stringified JSON
+  Preparedby?: string | null;
+  OrderDetails?: any; // can be stringified JSON
 };
 
+type OrdersResponse = {
+  results: APIOrder[];
+  currentPage: number;
+  pageCount: number;
+  pageSize: number;
+  rowCount: number;
+};
+
+/* =========================
+   Helpers
+========================= */
+const safeParse = <T,>(v: any, fallback: T): T => {
+  if (v == null) return fallback;
+  if (typeof v === "string") {
+    try {
+      const parsed = JSON.parse(v);
+      return parsed as T;
+    } catch {
+      return fallback;
+    }
+  }
+  if (Array.isArray(v) || typeof v === "object") return v as T;
+  return fallback;
+};
+
+const formatDate = (iso?: string | null) => {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString();
+};
+
+const money = (n?: number | null) => {
+  const val = typeof n === "number" ? n : 0;
+  try {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(val);
+  } catch {
+    return `₹${val.toFixed(2)}`;
+  }
+};
+
+const statusChip = (s?: string | null) => {
+  const label = (s || "Draft").toUpperCase();
+  if (label === "CONFIRMED" || label === "COMPLETED") {
+    return { bg: "#e8f7ef", fg: "#10b981", text: label };
+  }
+  if (label === "CANCELLED") {
+    return { bg: "#fee2e2", fg: "#ef4444", text: label };
+  }
+  return { bg: "#f3f4f6", fg: "#64748b", text: label }; // Draft / others
+};
+
+const paymentChip = (s?: string | null) => {
+  const label = (s || "Pending").toUpperCase();
+  if (label === "PAID" || label === "COMPLETED") {
+    return { bg: "#e6f4ff", fg: "#1d4ed8", text: label };
+  }
+  return { bg: "#fff7ed", fg: "#f59e0b", text: label }; // Pending / others
+};
+
+/* =========================
+   Component
+========================= */
 export default function Orders() {
   const router = useRouter();
+
   const [modalVisible, setModalVisible] = useState(false);
   const [orders, setOrders] = useState<APIOrder[]>([]);
   const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState("");
-  const [rowMenu, setRowMenu] = useState<{ visible: boolean; order?: APIOrder | null }>({
-    visible: false,
-    order: null,
-  });
 
-  const fetchOrders = async () => {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [rowCount, setRowCount] = useState(0);
+
+  const fetchOrders = useCallback(async (pageNum = 1) => {
     try {
       setLoading(true);
-      const res = await orderService.getOrdersInfo(); // GET /order-service/api/Order
-      const data: APIOrder[] = res?.data ?? [];
-      setOrders(
-        data.map((o) => ({
-          orderId: o.orderId,
-          orderNumber: o.orderNumber ?? null,
-          customerId: o.customerId ?? null,
-          customerName: (o as any).customerName ?? null,
-          orderDate: o.orderDate ?? null,
-          status: o.status ?? null,
-          grandTotal: o.grandTotal ?? o.totalAmount ?? null,
-          totalAmount: o.totalAmount ?? null,
-        }))
-      );
+      const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
+      const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
+      const filterdata = {
+        columns: "*",
+        pageNumber: pageNum,
+        pageSize: 10,
+        sortData: "", // "OrderDate desc" if you prefer
+        additionalWhere: "",
+        searchParams: "[]",
+        tableName: "",
+        sortBy: "DESC",
+        qID: 0,
+      };
+      const res = await orderService.getOrdersInfo(filterdata, id, tenantId);
+      const data: OrdersResponse = res?.data ?? {
+        results: [],
+        currentPage: 1,
+        pageCount: 1,
+        pageSize: 10,
+        rowCount: 0,
+      };
+
+      setOrders(data.results || []);
+      setPage(data.currentPage || 1);
+      setPageCount(data.pageCount || 1);
+      setRowCount(data.rowCount || (data.results?.length ?? 0));
     } catch (e) {
       console.error("getOrdersInfo error", e);
       Alert.alert("Error", "Failed to load orders");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    fetchOrders(1);
+  }, [fetchOrders]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return orders;
     return orders.filter((o) => {
-      const c = (o.customerName || String(o.customerId || "")).toLowerCase();
-      const n = (o.orderNumber || "").toLowerCase();
+      const c = (o.CustomerName || String(o.CustomerId || "")).toLowerCase();
+      const n = (o.OrderNumber || "").toLowerCase();
       return c.includes(q) || n.includes(q);
     });
   }, [orders, search]);
 
-  const formatDate = (iso?: string | null) => {
-    if (!iso) return "-";
+  const handleDelete = async (orderId: number) => {
     try {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return iso;
-      return d.toLocaleDateString();
-    } catch {
-      return iso;
+      console.log("Deleting order:", orderId);
+      await orderService.deleteOrder(orderId);
+      await fetchOrders(page); // refresh current page
+    } catch (e) {
+      console.error("Delete error:", e);
+      Alert.alert("Error", "Failed to delete order");
     }
   };
 
-  const money = (n?: number | null) =>
-    typeof n === "number" ? `₹${n.toFixed(2)}` : "₹0.00";
-
-  // Print invoice for a list row (uses minimal invoice)
   const handlePrintInvoice = async (order: APIOrder) => {
+    // Parse first item if present
+    const items = safeParse<Array<any>>(order.OrderDetails, []);
+    const first = items?.[0];
+    const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
+    const qty = Number(first?.Quantity ?? 1);
+    const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
+
     const html = buildInvoiceHTML({
-      orderId: order.orderId,
-      orderNumber: order.orderNumber ?? `ORD-${order.orderId}`,
-      customer: order.customerName || `#${order.customerId || "-"}`,
-      date: formatDate(order.orderDate),
-      status: order.status || "-",
-      total: Number(order.grandTotal ?? order.totalAmount ?? 0).toFixed(2),
+      orderId: order.OrderId,
+      orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
+      customer: order.CustomerName || `#${order.CustomerId || "-"}`,
+      date: formatDate(order.OrderDate),
+      status: order.Status || "-",
+      paymentStatus: order.PaymentStatus || "-",
+      line: lineName,
+      qty,
+      total: amount.toFixed(2),
     });
 
     try {
@@ -115,7 +216,7 @@ export default function Orders() {
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, {
             mimeType: "application/pdf",
-            dialogTitle: `Invoice ${order.orderNumber || order.orderId}`,
+            dialogTitle: `Invoice ${order.OrderNumber || order.OrderId}`,
           });
         }
       }
@@ -124,83 +225,113 @@ export default function Orders() {
     }
   };
 
-  const handleDelete = async (orderId: number) => {
-    try {
-      await orderService.deleteOrder(orderId);
-      await fetchOrders();
-    } catch (e) {
-      console.error("Delete error:", e);
-      Alert.alert("Error", "Failed to delete order");
-    }
-  };
+  const renderItem = ({ item }: { item: APIOrder }) => {
+    const sChip = statusChip(item.Status);
+    const pChip = paymentChip(item.PaymentStatus);
+    const orderItems = safeParse<Array<any>>(item.OrderDetails, []);
+    const itemCount = orderItems?.length ? orderItems.length : undefined;
 
-  const openRowMenu = (order: APIOrder) => setRowMenu({ visible: true, order });
-  const closeRowMenu = () => setRowMenu({ visible: false, order: null });
-
-  const renderItem = ({ item }: { item: APIOrder }) => (
-    <View style={{ marginBottom: 12, backgroundColor: "#fff", borderRadius: 8, borderWidth: 1, borderColor: "#eee" }}>
-
-      {/* Top Row → Customer + Order info */}
-      <View style={styles.row}>
-        {/* Customer */}
-        <View style={[styles.iconBtn, { marginRight: 8 }]}>
-          <RnText style={styles.customerText}>
-            {item.customerName || `${item.customerId}`}
-          </RnText>
-        </View>
-
-        {/* Order number + meta */}
-        <View style={styles.colOrderNumber}>
-          <TouchableOpacity onPress={() => router.push(`/orders/${item.orderId}`)}>
-            <RnText style={styles.linkText}>
-              {item.orderNumber || `ORD-${item.orderId}`}
+    return (
+      <View style={styles.card}>
+        {/* Row 1: left info + right chips */}
+        <View style={styles.rowTop}>
+          <View style={{ flex: 1 }}>
+            <RnText style={styles.orderNumber} numberOfLines={1}>
+              {item.OrderNumber || `ORD-${item.OrderId}`}
             </RnText>
+            <RnText style={styles.subLine} numberOfLines={1}>
+              {item.CustomerName || `#${item.CustomerId || "-"}`} · {formatDate(item.OrderDate)}
+            </RnText>
+          </View>
+          <View style={styles.chipsWrap}>
+            <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
+              <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
+            </View>
+            <View style={[styles.chip, { backgroundColor: pChip.bg }]}>
+              <RnText style={[styles.chipText, { color: pChip.fg }]}>{pChip.text}</RnText>
+            </View>
+          </View>
+        </View>
+
+        {/* Row 2: meta */}
+        <View style={styles.metaRow}>
+          {!!item.Estimate_No && (
+            <View style={styles.metaItem}>
+              <MaterialIcons name="description" size={14} color="#64748b" />
+              <RnText style={styles.metaText} numberOfLines={1}>
+                Est: {item.Estimate_No}
+              </RnText>
+            </View>
+          )}
+          {!!item.TokenNo && (
+            <View style={styles.metaItem}>
+              <MaterialIcons name="confirmation-number" size={14} color="#64748b" />
+              <RnText style={styles.metaText} numberOfLines={1}>
+                Token: {item.TokenNo}
+              </RnText>
+            </View>
+          )}
+          <View style={styles.metaItem}>
+            {/* <MaterialIcons name="attach-money" size={14} color="#64748b" /> */}
+            <RnText style={[styles.metaText, { fontWeight: "700" }]}>
+              {money(item.GrandTotal ?? item.TotalAmount)}
+            </RnText>
+          </View>
+          {itemCount != null && (
+            <View style={styles.metaItem}>
+              <MaterialIcons name="inventory-2" size={14} color="#64748b" />
+              <RnText style={styles.metaText}>{itemCount} item{itemCount === 1 ? "" : "s"}</RnText>
+            </View>
+          )}
+        </View>
+
+        {/* Row 3: actions */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => router.push(`/orders/${item.OrderId}`)}
+          >
+            <MaterialIcons name="visibility" size={18} color="#333" />
+            <RnText style={styles.actionText}>View Invoice</RnText>
           </TouchableOpacity>
-          <RnText style={styles.subLine}>
-            {formatDate(item.orderDate)} · {item.status || "—"} ·{" "}
-            {money(item.grandTotal ?? item.totalAmount)}
-          </RnText>
+
+
+
+          <TouchableOpacity style={styles.actionBtn} onPress={() => handlePrintInvoice(item)}>
+            <MaterialIcons name="print" size={18} color="#333" />
+            <RnText style={styles.actionText}>Print Invoice</RnText>
+          </TouchableOpacity>
+
+          {/* NEW: Edit */}
+         <View style={styles.chipsWrap}>
+          <TouchableOpacity
+           style={[styles.chip, { backgroundColor: sChip.bg }]}
+            onPress={() =>
+              router.push({
+                pathname: "/orders/CreateOrderFormScreen",
+                params: { mode: "edit", orderId: String(item.OrderId) },
+              })
+            }
+          >
+            {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
+            <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
+            {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
+            <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
+          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Bottom Row → Actions always visible */}
-      <View style={styles.actionRow}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => router.push(`/orders/${item.orderId}`)}
-        >
-          <MaterialIcons name="visibility" size={18} color="#333" />
-          <RnText style={styles.actionText}>View Invoice</RnText>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => handlePrintInvoice(item)}
-        >
-          <MaterialIcons name="print" size={18} color="#333" />
-          <RnText style={styles.actionText}>Print Invoice</RnText>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => handleDelete(item.orderId)}
-        >
-          <MaterialIcons name="delete" size={18} color="#e53935" />
-          <RnText style={[styles.actionText, { color: "#e53935" }]}>
-            Delete
-          </RnText>
-        </TouchableOpacity>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
-      {/* Floating “+” */}
-      <TouchableOpacity
-        style={styles.floatingButton}
-        onPress={() => setModalVisible(true)}
-      >
+      {/* Floating + */}
+      <TouchableOpacity style={styles.floatingButton} onPress={() => setModalVisible(true)}>
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
@@ -223,25 +354,48 @@ export default function Orders() {
           </View>
         </View>
 
-
-
         {/* List */}
         {loading ? (
           <View style={{ paddingTop: 20 }}>
             <ActivityIndicator />
           </View>
         ) : (
-          <FlatList
-            data={filtered}
-            keyExtractor={(item) => String(item.orderId)}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingBottom: hp(10), paddingTop: 6 }}
-            ListEmptyComponent={
-              <View style={styles.noDataContainer}>
-                <RnText style={styles.noDataText}>No orders found</RnText>
+          <>
+            <FlatList
+              data={filtered}
+              keyExtractor={(item) => String(item.OrderId)}
+              renderItem={renderItem}
+              contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
+              ListEmptyComponent={
+                <View style={styles.noDataContainer}>
+                  <RnText style={styles.noDataText}>No orders found</RnText>
+                </View>
+              }
+            />
+
+            {/* Pagination Footer */}
+            <View style={styles.pagination}>
+              <RnText style={styles.pageMeta}>
+                Page {page} of {pageCount} · {rowCount} orders
+              </RnText>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TouchableOpacity
+                  disabled={page <= 1}
+                  onPress={() => fetchOrders(page - 1)}
+                  style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+                >
+                  <RnText style={styles.pageBtnText}>Prev</RnText>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={page >= pageCount}
+                  onPress={() => fetchOrders(page + 1)}
+                  style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
+                >
+                  <RnText style={styles.pageBtnText}>Next</RnText>
+                </TouchableOpacity>
               </View>
-            }
-          />
+            </View>
+          </>
         )}
 
         {/* Create modal */}
@@ -283,69 +437,29 @@ export default function Orders() {
             </View>
           </Pressable>
         </Modal>
-
-        {/* Row menu */}
-        <Modal visible={rowMenu.visible} transparent animationType="fade" onRequestClose={closeRowMenu}>
-          <Pressable style={styles.menuBackdrop} onPress={closeRowMenu}>
-            <View style={styles.menuCard}>
-              <RnText style={styles.menuTitle}>
-                {rowMenu.order?.orderNumber || `ORD-${rowMenu.order?.orderId}`}
-              </RnText>
-
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  closeRowMenu();
-                  router.push(`/orders/${rowMenu.order?.orderId}`);
-                }}
-              >
-                <MaterialIcons name="visibility" size={18} color="#333" />
-                <RnText style={styles.menuItemText}>View</RnText>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  const o = rowMenu.order!;
-                  closeRowMenu();
-                  handlePrintInvoice(o);
-                }}
-              >
-                <MaterialIcons name="print" size={18} color="#333" />
-                <RnText style={styles.menuItemText}>Print Invoice</RnText>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  const id = rowMenu.order!.orderId;
-                  closeRowMenu();
-                  handleDelete(id);
-                }}
-              >
-                <MaterialIcons name="delete" size={18} color="#e53935" />
-                <RnText style={[styles.menuItemText, { color: "#e53935" }]}>Delete</RnText>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Modal>
       </ScrollContainer>
     </View>
   );
 }
 
+/* =========================
+   Printing
+========================= */
 function buildInvoiceHTML(o: {
   orderId: number;
   orderNumber: string;
   customer: string;
   date: string;
   status: string;
+  paymentStatus: string;
+  line: string;
+  qty: number;
   total: string;
 }) {
   return `
   <html>
     <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="viewport" content="width=device-width, initial-scale=1"/>
       <style>
         body { font-family: -apple-system, Segoe UI, Roboto, Arial; margin: 24px; color: #111; }
         .header { display:flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -370,24 +484,26 @@ function buildInvoiceHTML(o: {
       <div class="meta">
         <div><b>Customer:</b> ${o.customer}</div>
         <div><b>Date:</b> ${o.date}</div>
-        <div><b>Status:</b> ${o.status}</div>
+        <div><b>Status:</b> ${o.status} · ${o.paymentStatus}</div>
       </div>
       <table>
         <thead>
           <tr>
             <th style="width: 50%">Description</th>
-            <th style="width: 25%">Order ID</th>
-            <th style="width: 25%" class="right">Amount</th>
+            <th style="width: 15%">Qty</th>
+            <th style="width: 20%">Order ID</th>
+            <th style="width: 15%" class="right">Amount</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>${o.orderNumber}</td>
+            <td>${o.line}</td>
+            <td>${o.qty}</td>
             <td>${o.orderId}</td>
             <td class="right">₹${o.total}</td>
           </tr>
           <tr class="totalRow">
-            <td colspan="2" class="right">Grand Total</td>
+            <td colspan="3" class="right">Grand Total</td>
             <td class="right">₹${o.total}</td>
           </tr>
         </tbody>
@@ -396,6 +512,9 @@ function buildInvoiceHTML(o: {
   </html>`;
 }
 
+/* =========================
+   Styles
+========================= */
 const styles = StyleSheet.create({
   controls: { padding: 10 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -406,6 +525,7 @@ const styles = StyleSheet.create({
     borderColor: "#ccc",
     borderRadius: 6,
     paddingHorizontal: 12,
+    backgroundColor: "#fff",
   },
   searchBtn: {
     flexDirection: "row",
@@ -417,63 +537,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   btnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
-
-  headerRow: {
-    flexDirection: "row",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: "#f7f7f7",
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "#eaeaea",
-  },
-  headerText: { fontSize: 12, color: "#555", fontWeight: "700" },
-
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderColor: "#f0f0f0",
-    backgroundColor: "#fff",
-  },
-  iconBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    alignItems: "center", justifyContent: "center",
-    backgroundColor: "#f3f4f6",
-  },
-  colActions: {
-    width: 86,
-    flexDirection: "row",
-    gap: 10,
-    justifyContent: "center",
-  },
-  colOrderNumber: { flex: 2, paddingRight: 8 },
-  colCustomer: { flex: 1.2 },
-
-  linkText: { color: Colors.light.primary, fontWeight: "700" },
-  subLine: { color: "#666", fontSize: 12, marginTop: 2 },
-  customerText: { color: Colors.dark.primary, fontSize: 13, fontWeight: "600" },
-
-  roundBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 18,
-    backgroundColor: "#f3f4f6",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roundBtnDanger: {
-    width: 30,
-    height: 30,
-    borderRadius: 18,
-    backgroundColor: "#fff5f5",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#fde0e0",
-  },
 
   noDataContainer: { alignItems: "center", justifyContent: "center", padding: 40 },
   noDataText: { fontSize: 14, color: "#999" },
@@ -496,6 +559,62 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
+  card: {
+    backgroundColor: "#fff",
+    marginHorizontal: 10,
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#eee",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+
+  rowTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  orderNumber: { fontSize: 16, fontWeight: "800", color: Colors.light.primary },
+  subLine: { color: "#475569", fontSize: 12, marginTop: 2 },
+
+  chipsWrap: { flexDirection: "row", gap: 8, marginLeft: 10 },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  chipText: { fontSize: 11, fontWeight: "800" },
+
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    alignItems: "center",
+    marginTop: 8,
+    paddingVertical: 6,
+  },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  metaText: { color: "#334155", fontSize: 12 },
+
+  actionRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderColor: "#f0f0f0",
+    paddingTop: 10,
+    marginTop: 8,
+  },
+  actionBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
+  actionText: { fontSize: 13, fontWeight: "600", color: "#333" },
+
+  // Create modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.3)",
@@ -515,42 +634,27 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
 
-  // Row menu
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  menuCard: {
-    width: "100%",
-    maxWidth: 420,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-  },
-  menuTitle: { fontSize: 16, fontWeight: "700", marginBottom: 8 },
-  menuItem: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
-  menuItemText: { fontSize: 14, color: "#333" },
-  actionRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderColor: "#f0f0f0",
-    paddingVertical: 10,
-    backgroundColor: "#fafafa",
-  },
-  actionBtn: {
+  // Pagination
+  pagination: {
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 14,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
+    marginBottom: 74,
   },
-  actionText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#333",
+  pageMeta: { color: "#475569", fontSize: 12 },
+  pageBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
   },
-
+  pageBtnDisabled: {
+    opacity: 0.5,
+  },
+  pageBtnText: { fontWeight: "700", color: "#0f172a" },
 });
