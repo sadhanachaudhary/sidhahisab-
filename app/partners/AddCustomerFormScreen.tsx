@@ -1,26 +1,32 @@
+// screens/AddCustomerFormScreen.tsx
 import ScrollContainer from '@/components/RnScrollContainer';
 import CustomInput from '@/components/ui/CustomInput';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
 import Checkbox from 'expo-checkbox';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
+
+type Errors = Partial<Record<
+  'customerName' | 'phone' | 'email' | 'address' | 'billingAddress' | 'shippingAddress',
+  string
+>>;
 
 export default function AddCustomerFormScreen() {
   const navigation = useNavigation();
-  const router = useRouter();
-  const { id } = useLocalSearchParams(); // 👈 get id from route
-  const [customer, setCustomer] = useState<any | null>(null);
+  const { id } = useLocalSearchParams();
 
-  // Form states
+  // form state
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -32,37 +38,10 @@ export default function AddCustomerFormScreen() {
   const [sameAsBilling, setSameAsBilling] = useState(false);
   const [isActive, setIsActive] = useState(false);
 
-  // Loader state
-  const [loading, setLoading] = useState(false);
-
-  // 🔹 Fetch Customer by ID
-  const fetchCustomer = async () => {
-    try {
-      setLoading(true);
-      const response = await inventoryService.getCustomerById(id as string);
-      const data = response.data;
-      console.log('Fetched customer:', data);
-      setCustomer(data);
-
-      // 🟢 Fill form with existing customer data
-      setCustomerName(data?.name || '');
-      setPhone(data?.phone || '');
-      setAddress(data?.address || '');
-      setEmail(data?.email || '');
-      setGst(data?.gst || '');
-      setBillingAddress(data?.billingAddress || '');
-      setShippingAddress(data?.shippingAddress || '');
-      setIsActive(data?.isActive || false);
-    } catch (error) {
-      console.error('Error fetching customer:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (id) fetchCustomer();
-  }, [id]);
+  // ui state
+  const [loading, setLoading] = useState(false);         // fetch / save
+  const [initializing, setInitializing] = useState(false); // first fetch
+  const [errors, setErrors] = useState<Errors>({});
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -72,45 +51,105 @@ export default function AddCustomerFormScreen() {
     });
   }, [navigation, id]);
 
-  // ✅ Save handler
+  // ===== Helpers =====
+  const validate = (): boolean => {
+    const next: Errors = {};
+    if (!customerName.trim()) next.customerName = 'Customer name is required';
+    if (!phone.trim()) next.phone = 'Phone is required';
+    else if (!/^[0-9+\-\s()]{7,15}$/.test(phone.trim())) next.phone = 'Enter a valid phone';
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) next.email = 'Enter a valid email';
+    if (!address.trim()) next.address = 'Address is required';
+    if (!billingAddress.trim()) next.billingAddress = 'Billing address is required';
+    if (!shippingAddress.trim()) next.shippingAddress = 'Shipping address is required';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  // auto-copy: address -> billing
+  useEffect(() => {
+    if (sameAsAddress) setBillingAddress(address);
+  }, [address, sameAsAddress]);
+
+  // auto-copy: billing -> shipping
+  useEffect(() => {
+    if (sameAsBilling) setShippingAddress(billingAddress);
+  }, [billingAddress, sameAsBilling]);
+
+  // ===== Fetch for edit =====
+  const fetchCustomer = async () => {
+    try {
+      setInitializing(true);
+      const response = await inventoryService.getCustomerById(id as string);
+      const data = response?.data ?? {};
+
+      setCustomerName(data?.name ?? data?.Name ?? '');
+      setPhone(data?.phone ?? data?.Phone ?? '');
+      setAddress(data?.address ?? data?.Address ?? '');
+      setEmail(data?.email ?? data?.Email ?? '');
+      setGst(data?.gst ?? data?.GST ?? '');
+      setBillingAddress(data?.billingAddress ?? data?.BillingAddress ?? '');
+      setShippingAddress(data?.shippingAddress ?? data?.ShippingAddress ?? '');
+      setIsActive(Boolean(data?.isActive ?? data?.IsActive ?? false));
+
+      // try to infer "same as" toggles for nicer UX
+      if ((data?.billingAddress ?? data?.BillingAddress) === (data?.address ?? data?.Address)) {
+        setSameAsAddress(true);
+      }
+      if ((data?.shippingAddress ?? data?.ShippingAddress) === (data?.billingAddress ?? data?.BillingAddress)) {
+        setSameAsBilling(true);
+      }
+    } catch (error) {
+      console.error('Error fetching customer:', error);
+      Alert.alert('Error', 'Failed to load customer.');
+    } finally {
+      setInitializing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (id) fetchCustomer();
+  }, [id]);
+
+  // ===== Save =====
   const handleSave = async () => {
+    if (!validate()) return;
+
     try {
       setLoading(true);
 
       const formData: any = new FormData();
-      formData.append("Name", customerName);
-      formData.append("Phone", phone);
-      formData.append("Address", address);
-      formData.append("Email", email);
-      formData.append("GST", gst);
-      formData.append("BillingAddress", billingAddress);
-      formData.append("ShippingAddress", shippingAddress);
-      formData.append("IsActive", isActive ? "true" : "false");
-      formData.append("CustomerType", "gt");
-      formData.append("ImageURL", "dummy.png");
-      formData.append("UploadDocument", "doc.pdf");
-      formData.append("DomainName", "example.com");
+      formData.append('Name', customerName.trim());
+      formData.append('Phone', phone.trim());
+      formData.append('Address', address.trim());
+      formData.append('Email', email.trim());
+      formData.append('GST', gst.trim());
+      formData.append('BillingAddress', billingAddress.trim());
+      formData.append('ShippingAddress', shippingAddress.trim());
+      formData.append('IsActive', isActive ? 'true' : 'false');
+
+      // optional/extras — keep same as your original
+      formData.append('CustomerType', 'gt');
+      formData.append('ImageURL', 'dummy.png');
+      formData.append('UploadDocument', 'doc.pdf');
+      formData.append('DomainName', 'example.com');
 
       if (id) {
-        // 🟢 Update existing customer
         await inventoryService.updateCustomer(id as string, formData);
-        Alert.alert("Success", "Customer updated successfully!");
+        Alert.alert('Success', 'Customer updated successfully!');
       } else {
-        // 🟢 Create new customer
         await inventoryService.createCustomer(formData);
-        Alert.alert("Success", "Customer created successfully!");
+        Alert.alert('Success', 'Customer created successfully!');
       }
-
+      // @ts-ignore
       navigation.goBack();
     } catch (error: any) {
-      console.error("Error saving customer:", error.response?.data || error.message);
-      Alert.alert("Error", error.response?.data?.message || "Something went wrong");
+      console.error('Error saving customer:', error?.response?.data || error?.message);
+      Alert.alert('Error', error?.response?.data?.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
-  // Reset handler
   const handleReset = () => {
     setCustomerName('');
     setPhone('');
@@ -122,62 +161,260 @@ export default function AddCustomerFormScreen() {
     setSameAsAddress(false);
     setSameAsBilling(false);
     setIsActive(false);
+    setErrors({});
   };
+
+  const disabled = useMemo(() => loading || initializing, [loading, initializing]);
+
   return (
-    <ScrollContainer>
-      <View style={{ gap: 16, paddingBottom: 32, paddingHorizontal: 8, paddingTop: 16 }}>
-        <CustomInput placeholder="Customer Name" value={customerName} onChangeText={setCustomerName} iconName="account" />
-        <CustomInput placeholder="Phone" value={phone} onChangeText={setPhone} iconName="phone" keyboardType="phone-pad" />
-        <CustomInput placeholder="Address" value={address} onChangeText={setAddress} iconName="home" multiline />
-        <CustomInput placeholder="Email" value={email} onChangeText={setEmail} iconName="email" keyboardType="email-address" />
-        <CustomInput placeholder="GST" value={gst} onChangeText={setGst} iconName="file-document" />
-
-        <View style={styles.checkboxRow}>
-          <Checkbox value={sameAsAddress} onValueChange={setSameAsAddress} style={{ marginRight: 8 }} />
-          <Text>Same as Address</Text>
-        </View>
-
-        <CustomInput placeholder="Billing Address" value={billingAddress} onChangeText={setBillingAddress} multiline />
-
-        <View style={styles.checkboxRow}>
-          <Checkbox value={sameAsBilling} onValueChange={setSameAsBilling} style={{ marginRight: 8 }} />
-          <Text>Same as Billing Address</Text>
-        </View>
-
-        <CustomInput placeholder="Shipping Address" value={shippingAddress} onChangeText={setShippingAddress} multiline />
-
-
-
-        <View style={styles.checkboxRow}>
-          <Checkbox value={isActive} onValueChange={setIsActive} style={{ marginRight: 8 }} />
-          <Text>Is Active</Text>
-        </View>
-
-        {/* Loader OR Save/Reset buttons */}
-        {loading ? (
-          <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 20 }} />
-        ) : (
-          <View style={styles.row}>
-            <TouchableOpacity style={styles.resetButton} onPress={handleReset}>
-              <Text style={styles.resetText}>Reset</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-              <Text style={styles.saveText}>{id != null ? "Update" : "Save"} </Text>
-            </TouchableOpacity>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollContainer>
+        {/* Full-screen Loader */}
+        {(loading || initializing) && (
+          <View style={styles.loaderOverlay}>
+            <ActivityIndicator size="large" color={Colors.light.primary} />
           </View>
         )}
-      </View>
-    </ScrollContainer>
+
+        <View style={styles.container}>
+          {/* Header pill */}
+          <View style={styles.headerRow}>
+            <Text style={styles.h1}>{id ? 'Edit Customer' : 'Add New Customer'}</Text>
+            <View style={[styles.statusPill, { backgroundColor: isActive ? '#e8f7ef' : '#f3f4f6' }]}>
+              <Text style={[styles.statusText, { color: isActive ? '#0ea5e9' : '#64748b' }]}>
+                {isActive ? 'ACTIVE' : 'INACTIVE'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Identity */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Identity</Text>
+            <Field
+              label="Customer Name"
+              value={customerName}
+              onChangeText={setCustomerName}
+              error={errors.customerName}
+              placeholder="e.g. John Traders"
+              disabled={disabled}
+            />
+            <Field
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              error={errors.email}
+              placeholder="name@email.com"
+              keyboardType="email-address"
+              disabled={disabled}
+            />
+            <Field
+              label="Phone"
+              value={phone}
+              onChangeText={setPhone}
+              error={errors.phone}
+              placeholder="+91 98765 43210"
+              keyboardType="phone-pad"
+              disabled={disabled}
+            />
+            <Field
+              label="GST"
+              value={gst}
+              onChangeText={setGst}
+              placeholder="Optional"
+              disabled={disabled}
+            />
+          </View>
+
+          {/* Addresses */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Addresses</Text>
+
+            <Field
+              label="Address"
+              value={address}
+              onChangeText={(t) => {
+                setAddress(t);
+                if (sameAsAddress) setBillingAddress(t);
+              }}
+              error={errors.address}
+              placeholder="Street, City, State, ZIP"
+              multiline
+              disabled={disabled}
+            />
+
+            <View style={styles.rowBetween}>
+              <View style={styles.checkboxRow}>
+                <Checkbox
+                  value={sameAsAddress}
+                  onValueChange={(val) => {
+                    setSameAsAddress(val);
+                    if (val) setBillingAddress(address);
+                  }}
+                  style={styles.checkbox}
+                  disabled={disabled}
+                />
+                <Text>Billing same as Address</Text>
+              </View>
+            </View>
+
+            <Field
+              label="Billing Address"
+              value={billingAddress}
+              onChangeText={(t) => {
+                setBillingAddress(t);
+                if (sameAsBilling) setShippingAddress(t);
+              }}
+              error={errors.billingAddress}
+              placeholder="Billing address"
+              multiline
+              editable={!sameAsAddress && !disabled}
+            />
+
+            <View style={styles.rowBetween}>
+              <View style={styles.checkboxRow}>
+                <Checkbox
+                  value={sameAsBilling}
+                  onValueChange={(val) => {
+                    setSameAsBilling(val);
+                    if (val) setShippingAddress(billingAddress);
+                  }}
+                  style={styles.checkbox}
+                  disabled={disabled}
+                />
+                <Text>Shipping same as Billing</Text>
+              </View>
+            </View>
+
+            <Field
+              label="Shipping Address"
+              value={shippingAddress}
+              onChangeText={setShippingAddress}
+              error={errors.shippingAddress}
+              placeholder="Shipping address"
+              multiline
+              editable={!sameAsBilling && !disabled}
+            />
+          </View>
+
+          {/* Status */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Status</Text>
+            <View style={styles.checkboxRow}>
+              <Checkbox
+                value={isActive}
+                onValueChange={setIsActive}
+                style={styles.checkbox}
+                disabled={disabled}
+              />
+              <Text>Mark as Active</Text>
+            </View>
+          </View>
+
+          {/* Footer buttons */}
+          <View style={styles.footerRow}>
+            <TouchableOpacity style={styles.resetBtn} onPress={handleReset} disabled={disabled}>
+              <Text style={styles.resetText}>Reset</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.saveBtn, disabled && { opacity: 0.7 }]}
+              onPress={handleSave}
+              disabled={disabled}
+            >
+              <Text style={styles.saveText}>{id ? 'Update' : 'Save'}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ height: 24 }} />
+        </View>
+      </ScrollContainer>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Small field wrapper to render label + CustomInput + error */
+function Field({
+  label,
+  error,
+  editable = true,
+  disabled,
+  ...rest
+}: {
+  label: string;
+  error?: string;
+  editable?: boolean;
+  disabled?: boolean;
+} & React.ComponentProps<typeof CustomInput>) {
+  const showError = Boolean(error);
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <Text style={styles.label}>{label}</Text>
+      <CustomInput
+        {...rest}
+        // editable={editable && !disabled}
+        style={[
+          styles.input,
+          showError && { borderColor: '#ef4444', backgroundColor: '#fff' },
+          rest.style,
+        ]}
+      />
+      {showError ? <Text style={styles.errorText}>{error}</Text> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  pdfButton: { backgroundColor: Colors.light.primary, padding: 10, borderRadius: 6, alignSelf: 'flex-start', marginVertical: 10 },
-  pdfText: { color: '#fff' },
-  resetButton: { flex: 1, backgroundColor: '#ccc', padding: 12, borderRadius: 6, marginRight: 10, alignItems: 'center' },
-  resetText: { color: '#333' },
-  saveButton: { flex: 1, backgroundColor: Colors.light.primary, padding: 12, borderRadius: 6, alignItems: 'center' },
-  saveText: { color: '#fff' },
+  container: { padding: 14 },
+  h1: { fontSize: 20, fontWeight: '800', color: '#111' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+
+  statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#e5e7eb' },
+  statusText: { fontSize: 12, fontWeight: '800' },
+
+  card: {
+    marginBottom: 14,
+    backgroundColor: '#fff',
+    borderColor: '#e5e7eb',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+
+  sectionTitle: { fontWeight: '800', color: '#222', marginBottom: 10 },
+  label: { fontSize: 13, fontWeight: '700', marginBottom: 6, color: '#374151' },
+
+  input: {
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 8,
+    padding: 10,
+    minWidth: 60,
+    backgroundColor: '#fff',
+  },
+
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 8 },
+  checkbox: { width: 20, height: 20 },
+
+  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  resetBtn: { flex: 1, backgroundColor: '#f1f5f9', padding: 12, borderRadius: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb' },
+  resetText: { color: '#111', fontWeight: '700' },
+  saveBtn: { flex: 1, backgroundColor: Colors.light.primary, padding: 12, borderRadius: 8, alignItems: 'center' },
+  saveText: { color: '#fff', fontWeight: '800' },
+
+  errorText: { color: '#ef4444', fontSize: 12, marginTop: 4 },
+
+  // centered full screen loader
+  loaderOverlay: {
+    position: 'absolute',
+    top: 0, right: 0, bottom: 0, left: 0,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
+  },
 });

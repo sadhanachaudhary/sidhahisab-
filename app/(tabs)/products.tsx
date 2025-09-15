@@ -6,8 +6,9 @@ import { forceLogout } from "@/services/logoutHelper";
 import { getSelectedTenant, getUserId } from "@/services/TenantService";
 import { hp, wp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -66,10 +67,10 @@ export default function Products() {
   const fetchProducts = useCallback(async (pageNum: number) => {
     try {
       setLoading(true);
-      const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
-      const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
-      const userId = getUserId();
-      const selectedTenant = getSelectedTenant();
+      const id = await getUserId();
+      const tenantId = await getSelectedTenant();
+      console.log(id);
+      console.log(tenantId.TenantID);
       const filterData = {
         columns: "*",
         pageNumber: pageNum,
@@ -80,7 +81,7 @@ export default function Products() {
         sortBy: "ASC",
         qID: 0,
       };
-      const response = await inventoryService.getProducts(filterData, id, tenantId);
+      const response = await inventoryService.getProducts(filterData, id!, tenantId.TenantID);
       const data: PagedResponse<APIProduct> = response?.data ?? {
         results: [],
         currentPage: pageNum,
@@ -104,9 +105,13 @@ export default function Products() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchProducts(1);
-  }, [fetchProducts]);
+
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchProducts(1);
+    }, [fetchProducts])
+  );
 
   // search in current page results
   const filteredProducts = useMemo(() => {

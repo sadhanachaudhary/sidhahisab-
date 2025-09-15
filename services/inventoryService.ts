@@ -41,11 +41,11 @@ class inventoryService {
         });
     }
 
-    getProductById(id:string,tenantId:string,filterData: any) {
-        return api.post(`/inventory-service/api/Inventory/global/GetProductDetails-info`, filterData,{
+    getProductById(id: string, tenantId: string, filterData: any) {
+        return api.post(`/inventory-service/api/Inventory/global/GetProductDetails-info`, filterData, {
             headers: {
                 "Content-Type": "application/json"
-                ,"Accept": "application/json",
+                , "Accept": "application/json",
                 "id": id,
                 "X-Tenant-ID": tenantId
             },
@@ -77,6 +77,7 @@ class inventoryService {
 
 
     deleteProduct(productId: string) {
+        console.log(productId);
         return api.delete(`/inventory-service/api/Product?productId=${productId}`);
     }
     // Inventory APIs

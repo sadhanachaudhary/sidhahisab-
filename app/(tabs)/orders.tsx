@@ -3,8 +3,10 @@ import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import orderService from "@/services/orderService";
+import { getSelectedTenant, getUserId } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import * as Print from "expo-print";
 import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -129,8 +131,11 @@ export default function Orders() {
   const fetchOrders = useCallback(async (pageNum = 1) => {
     try {
       setLoading(true);
-      const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
-      const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
+
+      const id = await getUserId();
+      const tenantId = await getSelectedTenant();
+      console.log(id);
+      console.log(tenantId.TenantID);
       const filterdata = {
         columns: "*",
         pageNumber: pageNum,
@@ -142,7 +147,7 @@ export default function Orders() {
         sortBy: "DESC",
         qID: 0,
       };
-      const res = await orderService.getOrdersInfo(filterdata, id, tenantId);
+      const res = await orderService.getOrdersInfo(filterdata, id!, tenantId.TenantID);
       const data: OrdersResponse = res?.data ?? {
         results: [],
         currentPage: 1,
@@ -163,9 +168,11 @@ export default function Orders() {
     }
   }, []);
 
-  useEffect(() => {
+useFocusEffect(
+  React.useCallback(() => {
     fetchOrders(1);
-  }, [fetchOrders]);
+  }, [fetchOrders])
+);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -303,26 +310,26 @@ export default function Orders() {
           </TouchableOpacity>
 
           {/* NEW: Edit */}
-         <View style={styles.chipsWrap}>
-          <TouchableOpacity
-           style={[styles.chip, { backgroundColor: sChip.bg }]}
-            onPress={() =>
-              router.push({
-                pathname: "/orders/CreateOrderFormScreen",
-                params: { mode: "edit", orderId: String(item.OrderId) },
-              })
-            }
-          >
-            {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
-            <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText>
-          </TouchableOpacity>
+          <View style={styles.chipsWrap}>
+            <TouchableOpacity
+              style={[styles.chip, { backgroundColor: sChip.bg }]}
+              onPress={() =>
+                router.push({
+                  pathname: "/orders/CreateOrderFormScreen",
+                  params: { mode: "edit", orderId: String(item.OrderId) },
+                })
+              }
+            >
+              {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
+              <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText>
+            </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
-            {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
-            <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
-          </TouchableOpacity>
+            <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
+              {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
+              <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
       </View>
     );

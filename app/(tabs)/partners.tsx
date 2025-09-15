@@ -3,9 +3,11 @@ import ScrollContainer from '@/components/RnScrollContainer';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
+import { getSelectedTenant, getUserId } from '@/services/TenantService';
 import { Entypo, MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -64,8 +66,12 @@ export default function Partners() {
   const fetchCustomers = useCallback(async (pageNumber: number) => {
     try {
       setLoading(true);
-      const id = '2f77522d-48bf-458b-d8e9-08dd34668e41';
-      const tenantId = 'c6142cc8-4977-4b2f-92bf-b5f89a94a8fa';
+
+      const id = await getUserId();
+      const tenantId = await getSelectedTenant();
+      console.log(id);
+      console.log(tenantId.TenantID);
+
       const filterData = {
         columns: '*',
         pageNumber,
@@ -78,7 +84,7 @@ export default function Partners() {
         qID: 0,
       };
 
-      const res = await inventoryService.getCustomers(filterData, id, tenantId);
+      const res = await inventoryService.getCustomers(filterData, id!, tenantId.TenantID);
       const data: PagedResponse<APICustomer> = res?.data ?? {
         results: [],
         currentPage: pageNumber,
@@ -101,10 +107,11 @@ export default function Partners() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchCustomers(1);
-  }, [fetchCustomers]);
-
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchCustomers(1);
+    }, [fetchCustomers])
+  );
   // Search within the current page
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -230,7 +237,7 @@ export default function Partners() {
           value={search}
           onChangeText={setSearch}
         />
-        <TouchableOpacity style={styles.searchBtn} onPress={() => {}}>
+        <TouchableOpacity style={styles.searchBtn} onPress={() => { }}>
           <MaterialIcons name="search" size={18} color="#fff" />
           <RnText style={styles.searchBtnText}>Search</RnText>
         </TouchableOpacity>

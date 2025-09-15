@@ -79,7 +79,10 @@ const LoginWithEmail = () => {
         setTenantList(tenants);
       } else if (tenants.length === 1) {
         await setSelectedTenant(tenants[0]);
-        router.replace("/(tabs)/home");
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        router.dismissAll();
+        router.push("/(tabs)/home");
+
       }
     } catch (err: any) {
       setLoading(false);
@@ -244,8 +247,10 @@ const LoginWithEmail = () => {
                         } catch (error) {
                           console.error("Error selecting tenant:", error);
                         } finally {
+                          await new Promise((resolve) => setTimeout(resolve, 1000));
+                          router.dismissAll();
+                          router.push("/(tabs)/home");
                           setTenantModalVisible(false);
-                          router.replace("/(tabs)/home");
                         }
                       }}
                     >
