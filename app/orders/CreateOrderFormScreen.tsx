@@ -24,6 +24,7 @@ import {
   View
 } from "react-native";
 
+type Unit = { unitID: number; unitName: string };
 /** ================== Types & Constants ================== */
 type OrderStatus =
   | "Draft"
@@ -61,11 +62,15 @@ type APIProduct = {
   Product_Description?: string | null;
   Product_IsActive?: boolean | null;
   HSNCode?: string | null;
+  UnitID?: string | null;
   UnitName?: string | null;
   Inventory_Quantity?: number | null;
   ImagePath?: string | null;
   Category_Name?: string | null;
-  CategoryId?: string | null
+  CategoryId?: string | null;
+
+
+
 };
 
 type PagedResponse<T> = {
@@ -186,6 +191,7 @@ const normalizeOrderRow = (it: any): OrderRow => {
   const offerQty = pick<number | null>(it, ["offerQty"], null);
   const offerUnit = pick<string | number | null>(it, ["offerUnit"], null);
   const batchNo = pick<string>(it, ["batchNo"], "") ?? "";
+  const [unitsList, setUnitsList] = useState<Unit[]>([]);
 
   const amount = +(qty * unitPrice).toFixed(2);
   return {
@@ -214,7 +220,8 @@ export default function CreateOrderFormScreen() {
   const editOrderId = params?.orderId ? Number(params.orderId) : undefined;
 
   const [status, setStatus] = useState<OrderStatus>("Draft");
-
+  // inside component state
+  const [unitsList, setUnitsList] = useState<Unit[]>([]);
   useLayoutEffect(() => {
     navigation.setOptions({
       title: isEdit ? "Edit Order" : "Create New Order",
@@ -292,6 +299,10 @@ export default function CreateOrderFormScreen() {
           prodRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         console.log(prodData.results);
         setProducts(prodData.results ?? []);
+
+        // NEW: units
+        const unitsRes = await inventoryService.getAllUnits?.();
+        setUnitsList(unitsRes?.data ?? []);
       } catch (e) {
         console.error("Error loading base lists", e);
         Alert.alert("Error", "Failed to load customers/products.");
@@ -300,6 +311,11 @@ export default function CreateOrderFormScreen() {
       }
     })();
   }, []);
+  const getUnitName = (id?: number) => {
+    if (!id) return "";
+    return unitsList.find(u => u.unitID === id)?.unitName ?? "";
+  };
+
 
   /** ---------- Prefill in edit (robust to API variations) ---------- */
   useEffect(() => {
@@ -369,6 +385,15 @@ export default function CreateOrderFormScreen() {
       Alert.alert("Already Added", "This product is already in the order.");
       return;
     }
+    // try to infer unit from product -> UnitName -> unitsList
+    let inferredUnitId: number | undefined;
+    const unitNameFromProduct = (products.find(p => p.Product_Id === selected.productId)?.UnitName ?? "").trim();
+    if (unitNameFromProduct) {
+      const match = unitsList.find(u => u.unitName?.toLowerCase() === unitNameFromProduct.toLowerCase());
+      if (match) inferredUnitId = match.unitID;
+    }
+    if (!inferredUnitId) inferredUnitId = unitsList?.[0]?.unitID ?? 4;
+
     const basePrice = Number(selected.price ?? 0);
     const newItem: OrderRow = {
       id: Date.now().toString(),
@@ -380,7 +405,7 @@ export default function CreateOrderFormScreen() {
       amount: +(1 * basePrice).toFixed(2),
       productPricingID: selected.productPricingID ?? 0,
       inventoryId: selected.inventoryId ?? 0,
-      unitID: 4,
+      unitID: inferredUnitId,
       offerQty: 1,
       offerUnit: 40,
       batchNo: "",
@@ -462,7 +487,7 @@ export default function CreateOrderFormScreen() {
         productId: p.productId,
         quantity: Number(p.quantity) || 0,
         unitPrice: Number(p.price) || 0,
-        unitID: 4,
+        unitID: p.unitID,
         totalPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
         discountPercentage: 0,
         discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
@@ -517,7 +542,7 @@ export default function CreateOrderFormScreen() {
             productId: p.productId,
             quantity: Number(p.quantity) || 0,
             unitPrice: Number(p.price) || 0,
-            unitID: 4,
+            unitID: p.unitID,
             totalPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
             discountPercentage: 0,
             discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
@@ -591,6 +616,7 @@ export default function CreateOrderFormScreen() {
       price: row.price,
       description: row.description,
       categoryName: row.categoryName,
+      unitID: row.unitID,
     });
     setEditVisible(true);
   };
@@ -607,6 +633,7 @@ export default function CreateOrderFormScreen() {
           description: (editDraft.description ?? r.description) as string,
           categoryName: (editDraft.categoryName ?? r.categoryName) as string | undefined,
           quantity,
+          unitID:editDraft.unitID,
           price,
           amount: +(quantity * price).toFixed(2),
         };
@@ -638,76 +665,6 @@ export default function CreateOrderFormScreen() {
 
 
   const pill = STATUS_UI[status] ?? { bg: "#e8f5e9", color: "#2e7d32" };
-
-  const renderOrderRow = ({ item }: { item: OrderRow }) => {
-    return (
-      <View style={styles.orderRow}>
-        {/* LEFT: name + category + description */}
-        <View style={{ flex: 1, paddingRight: 10 }}>
-          <Text style={styles.itemCardTitle} numberOfLines={1}>
-            {item.name}
-          </Text>
-
-          {!!item.categoryName && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{item.categoryName}</Text>
-            </View>
-          )}
-
-          {!!item.description && (
-            <Text style={styles.itemDesc} numberOfLines={2}>
-              {item.description}
-            </Text>
-          )}
-        </View>
-
-        {/* MIDDLE: qty + edit/remove */}
-        <View style={styles.colRight}>
-          <View style={styles.stepper}>
-            <TouchableOpacity onPress={() => decQty(item)} style={styles.stepBtn}>
-              <Text style={styles.stepText}>–</Text>
-            </TouchableOpacity>
-            <Text style={styles.qtyText}>{item.quantity}</Text>
-            <TouchableOpacity onPress={() => incQty(item)} style={styles.stepBtn}>
-              <Text style={styles.stepText}>+</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={{ height: 6 }} />
-
-          <TouchableOpacity
-            onPress={() => openEdit(item)}
-            style={styles.editBtn}
-            activeOpacity={0.9}
-          >
-            <MaterialIcons name="edit" size={16} color="#2563eb" />
-            <Text style={styles.editBtnText}>Edit</Text>
-          </TouchableOpacity>
-
-          <View style={{ height: 6 }} />
-
-          <TouchableOpacity
-            onPress={() => removeProduct(item.id)}
-            style={styles.removeBtn}
-            activeOpacity={0.85}
-          >
-            <MaterialIcons name="delete" size={16} color="#fff" />
-            <Text style={styles.removeBtnText}>Remove</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* RIGHT: amount + unit price */}
-        <View style={styles.amountCol}>
-          <Text style={styles.amount}>₹{Number(item.amount).toFixed(2)}</Text>
-          <Text style={styles.priceHint}>
-            ₹{Number(item.price).toFixed(2)} / unit
-          </Text>
-        </View>
-      </View>
-    );
-  };
-
-
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -801,11 +758,10 @@ export default function CreateOrderFormScreen() {
                       <View style={{ flexDirection: 'row' }}>
 
                         <View style={{ height: 6 }} />
-                        <Text style={styles.itemCardLine}>Qty: {item.quantity}</Text>
-
-                        <Text style={styles.itemCardLine}>Price:   ₹{item.amount.toFixed(2)}</Text>
-
-
+                        <Text style={styles.itemCardLine}>
+                          Qty: {item.quantity} {getUnitName(item.unitID)}
+                        </Text>
+                        <Text style={styles.itemCardLine}>Price: ₹{item.amount.toFixed(2)}</Text>
                         <TouchableOpacity
                           onPress={() => removeProduct(item.id)}
                           style={[styles.itemRemoveBtn, { marginLeft: 26 }]}
@@ -817,10 +773,8 @@ export default function CreateOrderFormScreen() {
 
                     </TouchableOpacity>
                   ))}
-
                 </ScrollView>
               </View>
-
             ) : (
               <View style={styles.emptyCard}>
                 <MaterialIcons name="shopping-cart" size={28} color="#9CA3AF" />
@@ -919,11 +873,22 @@ export default function CreateOrderFormScreen() {
             }}
           />
         )}
+
       </ScrollContainer>
       {editVisible && (
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Item</Text>
+            <Text style={styles.modalTitle}>Edit Product</Text>
+            <CustomDropdown
+              label="Unit"
+              value={getUnitName(editDraft.unitID as number) || ""}
+              options={unitsList.map(u => u.unitName)}
+              onSelect={(name) => {
+                const u = unitsList.find(x => x.unitName === name);
+                if (u) setEditDraft(d => ({ ...d, unitID: u.unitID }));
+              }}
+            />
+
 
             <Text style={styles.modalLabel}>Quantity</Text>
             <View style={styles.modalRow}>

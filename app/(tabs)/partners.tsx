@@ -237,10 +237,7 @@ export default function Partners() {
           value={search}
           onChangeText={setSearch}
         />
-        <TouchableOpacity style={styles.searchBtn} onPress={() => { }}>
-          <MaterialIcons name="search" size={18} color="#fff" />
-          <RnText style={styles.searchBtnText}>Search</RnText>
-        </TouchableOpacity>
+
       </View>
 
       {/* Actions Modal */}
@@ -328,13 +325,12 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: 42,
+    height: 40,
     borderWidth: 1,
-    borderColor: '#ddd',
-    paddingLeft: 12,
-    paddingRight: 12,
-    borderRadius: 20,
-    backgroundColor: '#f9f9f9',
+    borderColor: "#ccc",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginHorizontal: 8
   },
   searchBtn: {
     flexDirection: 'row',
@@ -432,11 +428,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#eee',
     borderBottomWidth: 1,
   },
-
   // Empty
   emptyRow: { alignItems: 'center', marginTop: 24 },
   emptyText: { color: '#999', fontSize: 14, fontStyle: 'italic' },
-
   // Pagination
   pagination: {
     paddingHorizontal: 16,
