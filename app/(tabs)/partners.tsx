@@ -1,5 +1,4 @@
 import AppHeader from '@/components/AppHeader';
-import ScrollContainer from '@/components/RnScrollContainer';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
@@ -272,7 +271,7 @@ export default function Partners() {
       {loading ? (
         <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
       ) : (
-        <ScrollContainer>
+        <>
           <FlatList
             data={filteredCustomers}
             keyExtractor={(item) => String(item.CustomerId)}
@@ -285,12 +284,12 @@ export default function Partners() {
             }
           />
 
-          {/* Pagination */}
+        {/* Pagination */}
           <View style={styles.pagination}>
             <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} customers
+              Page {page} of {pageCount} · {rowCount} products
             </RnText>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity
                 disabled={page <= 1}
                 onPress={() => fetchCustomers(page - 1)}
@@ -307,7 +306,7 @@ export default function Partners() {
               </TouchableOpacity>
             </View>
           </View>
-        </ScrollContainer>
+        </>
       )}
     </View>
   );

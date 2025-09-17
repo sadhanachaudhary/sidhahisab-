@@ -5,45 +5,95 @@ import { router } from "expo-router";
 import { Alert } from 'react-native';
 import authService from './authService';
 import { clearSelectedTenant } from './TenantService';
+
 const api = axios.create({
-  baseURL: 'https://crossbiz-api.apexpath.com/',
+  baseURL: 'https://crossbiz-api.apexpath.com/',   // <-- keep or swap to service-api.ominibiz.com if needed
+  timeout: 10000,
   headers: {
-    'Content-Type': 'application/json',
+    accept: '*/*',
   },
-  timeout: 10000, // Set a timeout for requests
-  accept: '*/*',
 });
 
+// ---------- Request interceptor: attach token + log ----------
 api.interceptors.request.use(async (config) => {
   const token = await AsyncStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // Redact sensitive headers in logs
+  const { Authorization, ...restHeaders } = (config.headers || {});
+
+  // NOTE: FormData can’t be stringified. Try to print a preview when possible.
+  let dataPreview = config.data;
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    const fd = {};
+    // @ts-ignore iterate formdata
+    for (const [k, v] of config.data.entries()) {
+      fd[k] = typeof v === 'object' ? '[object]' : v;
+    }
+    dataPreview = fd;
+  }
+
+  console.log(
+    '↗️ [API REQUEST]',
+    JSON.stringify(
+      {
+        method: config.method,
+        url: `${config.baseURL?.replace(/\/$/, '')}${config.url}`,
+        headers: restHeaders,
+        data: dataPreview,
+      },
+      null,
+      2
+    )
+  );
   return config;
 });
 
-
-
-// Response interceptor
+// ---------- Response interceptor: log + 401 handling ----------
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.log(
+      '↙️ [API RESPONSE]',
+      JSON.stringify(
+        {
+          url: response.config.url,
+          status: response.status,
+          data: response.data,
+        },
+        null,
+        2
+      )
+    );
+    return response;
+  },
   async (error) => {
-    if (error.response && error.response.status === 401) {
-      // Clear tokens or session
+    // Log error payloads
+    console.log(
+      '⛔ [API ERROR]',
+      JSON.stringify(
+        {
+          url: error.config?.url,
+          status: error.response?.status,
+          data: error.response?.data,
+          message: error.message,
+        },
+        null,
+        2
+      )
+    );
 
+    if (error.response && error.response.status === 401) {
       try {
-        // setLoadingLogout(true);
-        await authService.logout().catch(() => { }); // ignore server fail, still clear
+        await authService.logout().catch(() => {});
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("refreshToken");
         await clearSelectedTenant();
         router.replace("/auth/loginwithemail");
-      } catch (error) {
+      } catch {
         Alert.alert("Logout Failed", "Something went wrong.");
-      } finally {
-        // setLoadingLogout(false);
       }
-
     }
     return Promise.reject(error);
   }

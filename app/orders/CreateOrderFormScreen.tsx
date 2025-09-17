@@ -1,7 +1,9 @@
 // screens/CreateOrderFormScreen.tsx
 import ScrollContainer from "@/components/RnScrollContainer";
+import AddCustomerModal from "@/components/ui/AddCustomerModal";
+import AddProductModal from "@/components/ui/AddProductModal";
+import AutocompleteInput from "@/components/ui/AutocompleteInput";
 import CustomDropdown from "@/components/ui/CustomDropdown";
-import CustomDropdown2 from "@/components/ui/CustomDropdown2";
 import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
 import inventoryService from "@/services/inventoryService";
@@ -24,8 +26,8 @@ import {
   View
 } from "react-native";
 
-type Unit = { unitID: number; unitName: string };
-/** ================== Types & Constants ================== */
+
+/** ================== Types OrderStatus ================== */
 type OrderStatus =
   | "Draft"
   | "Quotation"
@@ -33,6 +35,7 @@ type OrderStatus =
   | "Confirmed"
   | "Confirm & Dispatch";
 
+/** ================== Types ACTIONS ================== */
 const ACTIONS: { label: string; value: OrderStatus }[] = [
   { label: "Save as Draft", value: "Draft" },
   { label: "Create Quotation", value: "Quotation" },
@@ -41,6 +44,9 @@ const ACTIONS: { label: string; value: OrderStatus }[] = [
   { label: "Confirm & Dispatch", value: "Confirm & Dispatch" },
 ];
 
+/** ================== Constraints  Unit ================== */
+type Unit = { unitID: number; unitName: string };
+/** ================== Constraints  APICustomer  ================== */
 type APICustomer = {
   CustomerId: number;
   CustomerName: string | null;
@@ -54,7 +60,7 @@ type APICustomer = {
   IsActive?: boolean | null;
   CustomerType?: string | null;
 };
-
+/** ================== Constraints   APIProduct  ================== */
 type APIProduct = {
   Product_Id: number;
   Product_Name: string;
@@ -72,7 +78,7 @@ type APIProduct = {
 
 
 };
-
+/** =========Constraints type ================== */
 type PagedResponse<T> = {
   results: T[];
   currentPage: number;
@@ -80,7 +86,7 @@ type PagedResponse<T> = {
   pageSize: number;
   rowCount: number;
 };
-
+/** =========Constraints OrderDetailAPIItem  ================== */
 type OrderDetailAPIItem = {
   ProductId: number;
   Quantity: number;
@@ -92,7 +98,7 @@ type OrderDetailAPIItem = {
   TotalPrice?: number;
   [k: string]: any;
 };
-
+/** =========Constraints APIOrder  ================== */
 type APIOrder = {
   OrderId: number;
   OrderNumber?: string | null;
@@ -113,7 +119,7 @@ type APIOrder = {
   Customfields?: any;        // may be stringified JSON
   OrderDetails?: any;        // may be stringified JSON
 };
-
+/** =========Constraints Product  ================== */
 type Product = {
   productId: number;
   name: string;
@@ -122,7 +128,7 @@ type Product = {
   inventoryId?: number;
   [k: string]: any;
 };
-
+/** =========Constraints OrderRow  ================== */
 type OrderRow = {
   id: string;
   name: string;
@@ -142,19 +148,6 @@ type OrderRow = {
   categoryId?: number;
   categoryName?: string;
 };
-
-/** ================== Utils ================== */
-const safeParse = <T,>(v: any, fallback: T): T => {
-  if (v == null) return fallback;
-  if (typeof v === "string") {
-    try { return JSON.parse(v) as T; } catch { return fallback; }
-  }
-  if (Array.isArray(v) || typeof v === "object") return v as T;
-  return fallback;
-};
-
-
-
 
 
 /** ---------- Normalizers to tolerate API shape differences ---------- */
@@ -191,7 +184,6 @@ const normalizeOrderRow = (it: any): OrderRow => {
   const offerQty = pick<number | null>(it, ["offerQty"], null);
   const offerUnit = pick<string | number | null>(it, ["offerUnit"], null);
   const batchNo = pick<string>(it, ["batchNo"], "") ?? "";
-  const [unitsList, setUnitsList] = useState<Unit[]>([]);
 
   const amount = +(qty * unitPrice).toFixed(2);
   return {
@@ -215,9 +207,156 @@ const normalizeOrderRow = (it: any): OrderRow => {
 /** ================== Screen ================== */
 export default function CreateOrderFormScreen() {
   const navigation = useNavigation();
+  const [categoriesList, setCategoriesList] = useState<{ categoryId: number; name: string }[]>([]);
+
+  const [addCustomerVisible, setAddCustomerVisible] = useState(false);
+  const [addProductVisible, setAddProductVisible] = useState(false);
+  const [savingInline, setSavingInline] = useState(false);
+
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+
+  const [newCust, setNewCust] = useState({ Name: "", Phone: "" });
+  const [newProd, setNewProd] = useState({ Name: "", Price: "", CategoryId: "", Description: "", ReorderLevel: "0", IsActive: "true", MainUnit: "" });
+
+  const refreshCustomers = async () => {
+    const id = await getUserId();
+    const tenant = await getSelectedTenant();
+    const filter = { columns: "*", pageNumber: 1, pageSize: 50, sortData: "", additionalWhere: "(IsDeleted LIKE '0')", searchParams: "[]", tableName: "", sortBy: "DESC", qID: 0 };
+    const fresh = await inventoryService.getCustomers(filter, id!, tenant?.TenantID);
+    const data: PagedResponse<APICustomer> = fresh?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
+    setCustomers(data.results ?? []);
+    return data.results ?? [];
+  };
+
+  const refreshProducts = async () => {
+    const id = await getUserId();
+    const tenant = await getSelectedTenant();
+    const filter = { columns: "*", pageNumber: 1, pageSize: 50, sortData: "Product_Name desc", searchParams: "[]", tableName: "", sortBy: "ASC", qID: 0 };
+    const fresh = await inventoryService.getProducts(filter, id!, tenant?.TenantID);
+    const prodData: PagedResponse<APIProduct> = fresh?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
+    setProducts(prodData.results ?? []);
+    return prodData.results ?? [];
+  };
+
+  // in CreateOrderFormScreen.tsx
+  const createInlineCustomer = async () => {
+    try {
+      setSavingInline(true);
+      const id = await getUserId();
+      const tenant = await getSelectedTenant();
+      const fd = new FormData();
+      fd.append("Name", newCust.Name);
+      fd.append("Phone", newCust.Phone);
+      // fd.append("Email", newCust.email);
+      // fd.append("IsActive", "true");
+      // fd.append("CustomerType", "gt");
+      // fd.append("ImageURL", "");
+      // fd.append("UploadDocument", "");
+      // fd.append("DomainName", "");
+      // Local preview log of FD (nice to have)
+      const dummy = { "Name": "Test5", "Phone": "8853378934" };
+      const fdPreview: Record<string, any> = {};
+      // @ts-ignore
+      for (const [k, v] of fd.entries()) fdPreview[k] = v;
+      console.log('📝 Creating customer with:', fdPreview);
+
+      const response = await inventoryService.createCustomer(id!, tenant?.TenantID, fd);
+      console.log('✅ Customer create response:', response?.data);
+
+      const fresh = await refreshCustomers();
+
+      // Auto-select the freshly added customer by name (case-insensitive)
+      const just = fresh.find(
+        (c) => (c.CustomerName || "").trim().toLowerCase() === newCust.Name.trim().toLowerCase()
+      );
+      if (just) {
+        setCustomer(just.CustomerId);
+        setCustomerQuery(just.CustomerName ?? "");
+      }
+
+      setAddCustomerVisible(false);
+      setNewCust({ Name: "", Phone: "" });
+    } catch (e: any) {
+      console.log("❌ createInlineCustomer error:", e?.response?.data || e?.message || e);
+      Alert.alert("Error", e?.response?.data?.message || "Failed to add customer");
+    } finally {
+      setSavingInline(false);
+    }
+  };
+
+  const createInlineProduct = async () => {
+    try {
+      setSavingInline(true);
+      const id = await getUserId();
+      const tenant = await getSelectedTenant();
+
+      // fallback to first unit if user didn't pick one
+      const finalUnitId =
+        (newProd.MainUnit && String(newProd.MainUnit)) ||
+        (unitsList[0] ? String(unitsList[0].unitID) : "0");
+
+      // fallback for category if not chosen
+      const finalCategoryId = newProd.CategoryId || "0";
+
+      // ✅ Build FormData with IDs
+      const fd = new FormData();
+      fd.append("Name", (newProd.Name || "").trim());
+      fd.append("Price", String(parseFloat(newProd.Price) || 0));
+      fd.append("CategoryId", finalCategoryId);     // ✅ categoryId as string/number
+      fd.append("Description", newProd.Description || "");
+      fd.append("ReorderLevel", newProd.ReorderLevel || "0");
+      fd.append("MainUnit", finalUnitId);           // ✅ unitID as string/number
+      fd.append("isActive", newProd.IsActive || "true"); // API expects "isActive"
+
+      console.log("🧾 New Product payload (about to POST):", {
+        Name: newProd.Name,
+        Price: newProd.Price,
+        CategoryId: finalCategoryId,
+        MainUnit: finalUnitId,
+        isActive: newProd.IsActive,
+      });
+
+      await inventoryService.createProduct(id!, tenant?.TenantID, fd);
+
+      // refresh + auto add to order list
+      const fresh = await refreshProducts();
+      const just = fresh.find(
+        p => (p.Product_Name || "").toLowerCase() === (newProd.Name || "").toLowerCase()
+      );
+      if (just) {
+        addProductToOrder({
+          productId: just.Product_Id,
+          name: just.Product_Name,
+          price: just.Product_Price ?? undefined,
+          categoryId: just.CategoryId ?? undefined,
+          categoryName: just.Category_Name ?? undefined,
+        });
+        setProductQuery("");
+      }
+
+      setAddProductVisible(false);
+      setNewProd({
+        Name: "",
+        Price: "",
+        CategoryId: "",
+        Description: "",
+        ReorderLevel: "0",
+        IsActive: "true",
+        MainUnit: "",
+      });
+    } catch (e: any) {
+      console.log("⛔ add product error:", e?.response?.status, e?.response?.data || e?.message);
+      Alert.alert("Error", e?.response?.data?.message || "Failed to add product");
+    } finally {
+      setSavingInline(false);
+    }
+  };
+
   const params = useLocalSearchParams<{ mode?: string; orderId?: string }>();
   const isEdit = params?.mode === "edit";
   const editOrderId = params?.orderId ? Number(params.orderId) : undefined;
+
 
   const [status, setStatus] = useState<OrderStatus>("Draft");
   // inside component state
@@ -233,7 +372,6 @@ export default function CreateOrderFormScreen() {
   // Base lists
   const [customers, setCustomers] = useState<APICustomer[]>([]);
   const [products, setProducts] = useState<APIProduct[]>([]);
-
   // Form state
   const [orderProducts, setOrderProducts] = useState<OrderRow[]>([]);
   const [customer, setCustomer] = useState<number | null>(null);
@@ -250,6 +388,7 @@ export default function CreateOrderFormScreen() {
   const [saving, setSaving] = useState(false);
   const [initializing, setInitializing] = useState(true);
 
+
   /** ---------- Custom label helpers ---------- */
   const updateCustomLabelField = (id: number, field: string, text: string) => {
     setCustomLabels((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: text } : item)));
@@ -260,6 +399,7 @@ export default function CreateOrderFormScreen() {
     setCustomLabels((prev) => [...prev, { id: newId, label: "", value: "", amount: 0 }]);
   };
 
+
   /** ---------- Fetch base data ---------- */
   useEffect(() => {
     (async () => {
@@ -267,7 +407,6 @@ export default function CreateOrderFormScreen() {
         const id = await getUserId();
         const tenant = await getSelectedTenant();
         const tenantId = tenant?.TenantID;
-
         const filterCustomerData = {
           columns: "*",
           pageNumber: 1,
@@ -283,7 +422,6 @@ export default function CreateOrderFormScreen() {
         const custData: PagedResponse<APICustomer> =
           custRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         setCustomers(custData.results ?? []);
-
         const filterProductData = {
           columns: "*",
           pageNumber: 1,
@@ -299,10 +437,13 @@ export default function CreateOrderFormScreen() {
           prodRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         console.log(prodData.results);
         setProducts(prodData.results ?? []);
-
-        // NEW: units
-        const unitsRes = await inventoryService.getAllUnits?.();
-        setUnitsList(unitsRes?.data ?? []);
+        const [u, c] = await Promise.all([
+          inventoryService.getAllUnits(),
+          inventoryService.getParentCategories(),
+        ]);
+        setUnitsList(u?.data ?? []);
+        setCategoriesList(c?.data ?? []);
+        console.log(c?.data);
       } catch (e) {
         console.error("Error loading base lists", e);
         Alert.alert("Error", "Failed to load customers/products.");
@@ -316,11 +457,9 @@ export default function CreateOrderFormScreen() {
     return unitsList.find(u => u.unitID === id)?.unitName ?? "";
   };
 
-
   /** ---------- Prefill in edit (robust to API variations) ---------- */
   useEffect(() => {
     if (!isEdit || !editOrderId) return;
-
     (async () => {
       try {
         setInitializing(true);
@@ -621,6 +760,7 @@ export default function CreateOrderFormScreen() {
     setEditVisible(true);
   };
 
+
   const applyEdit = () => {
     if (!editRowId) return;
     setOrderProducts(prev =>
@@ -633,7 +773,7 @@ export default function CreateOrderFormScreen() {
           description: (editDraft.description ?? r.description) as string,
           categoryName: (editDraft.categoryName ?? r.categoryName) as string | undefined,
           quantity,
-          unitID:editDraft.unitID,
+          unitID: editDraft.unitID,
           price,
           amount: +(quantity * price).toFixed(2),
         };
@@ -666,44 +806,32 @@ export default function CreateOrderFormScreen() {
 
   const pill = STATUS_UI[status] ?? { bg: "#e8f5e9", color: "#2e7d32" };
 
+
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollContainer>
         <View style={styles.container}>
-          {/* Header bar with status chip */}
-          <View style={styles.headerRow}>
-            <Text style={styles.h1}>{isEdit ? "Edit Order" : "Create Order"}</Text>
-            <View style={[styles.statusPill, { backgroundColor: pill.bg }]}>
-              <Text style={[styles.statusPillText, { color: pill.color }]}>{status}</Text>
-            </View>
-          </View>
 
-          {/* Customer */}
-          <CustomDropdown
+          {/* CUSTOMER */}
+          <AutocompleteInput
             label="Customer"
-            value={customers.find((c) => c.CustomerId === customer)?.CustomerName || ""}
-            options={customers.map((c) => c.CustomerName ?? "")}
-            onSelect={(selectedName) => {
-              const sel = customers.find((c) => c.CustomerName === selectedName);
+            value={customerQuery}
+            onChangeText={setCustomerQuery}
+            data={customers.map(c => c.CustomerName ?? "")}
+            onSelect={(name) => {
+              const sel = customers.find(c => (c.CustomerName ?? "") === name);
               if (sel) {
                 setCustomer(sel.CustomerId);
-                // Prefill addresses if available
+                setCustomerQuery(name);
                 setBillingAddress(sel.BillingAddress ?? billingAddress);
                 setShippingAddress(sel.ShippingAddress ?? shippingAddress);
               }
             }}
+            rightIconName="person-add"
+            onRightIconPress={() => setAddCustomerVisible(true)}
           />
-          <Text style={styles.label}>Order Date</Text>
-          <TouchableOpacity
-            onPress={() => setShowDatePicker(true)}
-            style={[styles.input, styles.inputRow]}
-            activeOpacity={0.8}
-          >
-            <Text>{orderDate.toLocaleDateString()}</Text>
-            <MaterialIcons name="calendar-month" size={28} color="#9CA3AF" />
-          </TouchableOpacity>
 
-          <View style={{ height: 8 }} />
           <CustomDropdown
             label="Action / Status"
             value={ACTIONS.find((a) => a.value === status)?.label ?? "Save as Draft"}
@@ -713,24 +841,44 @@ export default function CreateOrderFormScreen() {
               if (found) setStatus(found.value);
             }}
           />
+          <View style={{ height: 4 }}></View>
+          <View style={styles.headerRow}>
+            <TouchableOpacity
+              onPress={() => setShowDatePicker(true)}
+              style={[styles.input, styles.inputRow, { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+              activeOpacity={0.8}
+            >
+              <Text>{orderDate.toLocaleDateString()}</Text>
+              <MaterialIcons name="calendar-month" size={28} color="#9CA3AF" />
+            </TouchableOpacity>
+            <View style={{ width: 10 }}></View>
+            <View style={[styles.input, { paddingVertical: 14 }]}>
+              <Text style={[styles.statusPillText, { color: pill.color }]}>{status}</Text>
+            </View>
+          </View>
 
-          <CustomDropdown2
+
+          {/* PRODUCT */}
+          <AutocompleteInput
             label="Product"
-            value=""
-            options={products.map((p) => p.Product_Name)}
+            value={productQuery}
+            onChangeText={setProductQuery}
+            data={products.map(p => p.Product_Name)}
             onSelect={(selectedName) => {
               const selectedProduct = products.find((p) => p.Product_Name === selectedName);
               if (selectedProduct) {
-                const mapped: Product = {
+                addProductToOrder({
                   productId: selectedProduct.Product_Id,
                   name: selectedProduct.Product_Name,
                   price: selectedProduct.Product_Price ?? undefined,
                   categoryId: selectedProduct.CategoryId ?? undefined,
                   categoryName: selectedProduct.Category_Name ?? undefined
-                };
-                addProductToOrder(mapped);
+                });
+                setProductQuery(""); // clear after add
               }
             }}
+            rightIconName="add-box"
+            onRightIconPress={() => setAddProductVisible(true)}
           />
           {/* Selected Products */}
           <View style={{ marginBottom: 10 }}>
@@ -789,22 +937,7 @@ export default function CreateOrderFormScreen() {
 
 
 
-          {/* Totals */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Summary</Text>
-            <View style={styles.totalsLineRow}>
-              <Text style={styles.totalsLabel}>Total</Text>
-              <Text style={styles.totalsValue}>₹{totalAmount.toFixed(2)}</Text>
-            </View>
-            <View style={styles.totalsLineRow}>
-              <Text style={styles.totalsLabel}>Round Off</Text>
-              <Text style={styles.totalsValue}>{roundOffStr}</Text>
-            </View>
-            <View style={[styles.totalsLineRow, { marginTop: 6 }]}>
-              <Text style={[styles.totalsLabel, styles.totalsStrong]}>Grand Total</Text>
-              <Text style={[styles.totalsValue, styles.totalsStrong]}>₹{grandTotal.toFixed(2)}</Text>
-            </View>
-          </View>
+
 
           {/* Notes */}
           {/* <View style={styles.card}> */}
@@ -849,7 +982,23 @@ export default function CreateOrderFormScreen() {
               ))
             )}
           </View>
-
+          {/* Totals */}
+          <View style={{ height: 8 }}></View>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Summary</Text>
+            <View style={styles.totalsLineRow}>
+              <Text style={styles.totalsLabel}>Total</Text>
+              <Text style={styles.totalsValue}>₹{totalAmount.toFixed(2)}</Text>
+            </View>
+            <View style={styles.totalsLineRow}>
+              <Text style={styles.totalsLabel}>Round Off</Text>
+              <Text style={styles.totalsValue}>{roundOffStr}</Text>
+            </View>
+            <View style={[styles.totalsLineRow, { marginTop: 6 }]}>
+              <Text style={[styles.totalsLabel, styles.totalsStrong]}>Grand Total</Text>
+              <Text style={[styles.totalsValue, styles.totalsStrong]}>₹{grandTotal.toFixed(2)}</Text>
+            </View>
+          </View>
           <View style={{ height: 12 }} />
           <TouchableOpacity
             onPress={handleSave}
@@ -875,75 +1024,103 @@ export default function CreateOrderFormScreen() {
         )}
 
       </ScrollContainer>
+      <AddCustomerModal
+        visible={addCustomerVisible}
+        saving={savingInline}
+        value={newCust}
+        onChange={(patch) => setNewCust((s) => ({ ...s, ...patch }))}
+        onCancel={() => setAddCustomerVisible(false)}
+        onSubmit={createInlineCustomer}
+      />
+
+      <AddProductModal
+        visible={addProductVisible}
+        saving={savingInline}
+        value={newProd}
+        onChange={(patch) => setNewProd((s) => ({ ...s, ...patch }))}
+        onCancel={() => setAddProductVisible(false)}
+        onSubmit={createInlineProduct}
+        unitsList={unitsList}   // ✅ pass it
+        categoriesList={categoriesList}   // ✅ new prop
+      />
+
       {editVisible && (
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Product</Text>
-            <CustomDropdown
-              label="Unit"
-              value={getUnitName(editDraft.unitID as number) || ""}
-              options={unitsList.map(u => u.unitName)}
-              onSelect={(name) => {
-                const u = unitsList.find(x => x.unitName === name);
-                if (u) setEditDraft(d => ({ ...d, unitID: u.unitID }));
-              }}
-            />
 
-
-            <Text style={styles.modalLabel}>Quantity</Text>
             <View style={styles.modalRow}>
-              <TouchableOpacity
-                onPress={() => setEditDraft(d => ({ ...d, quantity: Math.max(0, Number(d.quantity ?? 0) - 1) }))}
-                style={styles.stepBtn}
-              >
-                <Text style={styles.stepText}>–</Text>
-              </TouchableOpacity>
-              <CustomInput
-                keyboardType="numeric"
-                value={String(editDraft.quantity ?? "")}
-                onChangeText={t => setEditDraft(d => ({ ...d, quantity: parseFloat(t) || 0 }))}
-                style={[styles.input, { flex: 1, marginHorizontal: 8 }]}
-              />
-              <TouchableOpacity
-                onPress={() => setEditDraft(d => ({ ...d, quantity: Number(d.quantity ?? 0) + 1 }))}
-                style={styles.stepBtn}
-              >
-                <Text style={styles.stepText}>+</Text>
-              </TouchableOpacity>
+              {/* Unit Dropdown */}
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <CustomDropdown
+                  label="Unit"
+                  value={getUnitName(editDraft.unitID as number) || ""}
+                  options={unitsList.map(u => u.unitName)}
+                  onSelect={(name) => {
+                    const u = unitsList.find(x => x.unitName === name);
+                    if (u) setEditDraft(d => ({ ...d, unitID: u.unitID }));
+                  }}
+                />
+              </View>
+
+              {/* Quantity Stepper */}
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text style={styles.modalLabel}>Quantity</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    onPress={() => setEditDraft(d => ({ ...d, quantity: Math.max(0, Number(d.quantity ?? 0) - 1) }))}
+                    style={styles.stepBtn}
+                  >
+                    <Text style={styles.stepText}>–</Text>
+                  </TouchableOpacity>
+
+                  <CustomInput
+                    keyboardType="numeric"
+                    value={String(editDraft.quantity ?? "")}
+                    onChangeText={t => setEditDraft(d => ({ ...d, quantity: parseFloat(t) || 0 }))}
+                    style={[styles.input, { flex: 1, marginHorizontal: 12 }]}
+                  />
+
+                  <TouchableOpacity
+                    onPress={() => setEditDraft(d => ({ ...d, quantity: Number(d.quantity ?? 0) + 1 }))}
+                    style={styles.stepBtn}
+                  >
+                    <Text style={styles.stepText}>+</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
-            <Text style={[styles.modalLabel, { marginTop: 10 }]}>Price</Text>
+
+            {/* Price Input */}
+            <Text style={[styles.modalLabel, { marginTop: 16 }]}>Price</Text>
             <CustomInput
               keyboardType="numeric"
               value={String(editDraft.price ?? "")}
               onChangeText={t => setEditDraft(d => ({ ...d, price: parseFloat(t) || 0 }))}
-              style={styles.input}
+              style={[styles.input, { marginTop: 8 }]}
             />
-            <Text style={[styles.modalLabel, { marginTop: 10 }]}>Category</Text>
-            <CustomDropdown
-              label="Category"
-              value={editDraft.categoryName || ""}
-              options={categoryOptions}
-              onSelect={(name) => setEditDraft(d => ({ ...d, categoryName: name }))}
-            />
-            <Text style={[styles.modalLabel, { marginTop: 10 }]}>Description</Text>
-            <CustomInput
-              value={String(editDraft.description ?? "")}
-              onChangeText={t => setEditDraft(d => ({ ...d, description: t }))}
-              multiline
-              style={styles.input}
-            />
-            <View style={{ height: 12 }} />
+
+
+            {/* Buttons */}
             <View style={styles.modalBtnRow}>
-              <TouchableOpacity onPress={() => { setEditVisible(false); setEditRowId(null); setEditDraft({}); }} style={styles.modalCancel}>
+              <TouchableOpacity
+                onPress={() => { setEditVisible(false); setEditRowId(null); setEditDraft({}); }}
+                style={[styles.modalBtn, styles.modalCancel]}
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={applyEdit} style={styles.modalSave}>
+
+              <TouchableOpacity
+                onPress={applyEdit}
+                style={[styles.saveBtn, { opacity: saving ? 0.7 : 1 }]}
+              >
                 <Text style={styles.modalSaveText}>Save</Text>
               </TouchableOpacity>
             </View>
+
           </View>
         </View>
       )}
+
 
     </KeyboardAvoidingView>
   );
@@ -956,8 +1133,8 @@ const styles = StyleSheet.create({
 
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
 
-  // statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  // statusPillText: { fontSize: 12, color: "#2e7d32", fontWeight: "700" },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
+  statusPillText: { fontSize: 12, color: "#2e7d32", fontWeight: "700" },
 
   card: {
     marginBottom: 14,
@@ -978,14 +1155,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: "700", marginVertical: 6, color: "#333" },
   subLabel: { fontSize: 12, color: "#666" },
 
-  input: {
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
-    padding: 10,
-    minWidth: 60,
-    backgroundColor: "#fff",
-  },
+
   inputRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 
   itemRow: {
@@ -1001,40 +1171,7 @@ const styles = StyleSheet.create({
   itemTitle: { fontWeight: "700", color: "#111", fontSize: 14 },
 
   qtyPriceBox: { width: 140 },
-  // stepper: {
-  //   flexDirection: "row",
-  //   alignItems: "center",
-  //   gap: 6,
-  //   backgroundColor: "#f8fafc",
-  //   borderRadius: 999,
-  //   paddingHorizontal: 8,
-  //   paddingVertical: 6,
-  //   borderWidth: 1,
-  //   borderColor: "#e2e8f0",
-  // },
-  // stepBtn: {
-  //   width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
-  //   backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e8f0",
-  // },
-  // stepText: { fontSize: 16, fontWeight: "800", color: "#111" },
-  // qtyText: { minWidth: 28, textAlign: "center", fontWeight: "700" },
 
-  // amountCol: { alignItems: "flex-end", justifyContent: "space-between" },
-  // amount: { fontWeight: "800", fontSize: 14, color: "#111" },
-
-  // removeBtn: {
-  //   backgroundColor: "#ef4444",
-  //   borderRadius: 999,
-  //   paddingVertical: 6,
-  //   paddingHorizontal: 14,
-  //   marginTop: 8,
-  //   shadowColor: "#000",
-  //   shadowOffset: { width: 0, height: 2 },
-  //   shadowOpacity: 0.12,
-  //   shadowRadius: 3,
-  //   elevation: 2,
-  // },
-  // removeBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
 
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 
@@ -1054,16 +1191,17 @@ const styles = StyleSheet.create({
 
   addBtn: {
     marginTop: 6,
-    backgroundColor: "#2563eb",
+    backgroundColor: Colors.light.primary,
     paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    borderRadius: 8,
     alignItems: "center",
     alignSelf: "flex-start",
   },
   addBtnText: { color: "#fff", fontWeight: "800" },
 
   saveBtn: {
+    width: '50%',
     backgroundColor: Colors.light.primary,
     padding: 14,
     borderRadius: 10,
@@ -1099,29 +1237,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  modalCard: {
-    width: "92%",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  modalTitle: { fontWeight: "800", fontSize: 16, marginBottom: 6, color: "#111" },
-  modalLabel: { fontWeight: "700", fontSize: 12, color: "#374151" },
-  modalRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
 
-  modalBtnRow: { flexDirection: "row", gap: 10, marginTop: 8 },
-  modalCancel: {
-    flex: 1, backgroundColor: "#e5e7eb", padding: 12, borderRadius: 8, alignItems: "center",
-  },
-  modalCancelText: { color: "#111827", fontWeight: "700" },
-  modalSave: {
-    flex: 1, backgroundColor: Colors.light.primary, padding: 12, borderRadius: 8, alignItems: "center",
-  },
-  modalSaveText: { color: "#fff", fontWeight: "800" },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  statusPillText: { fontSize: 12, fontWeight: "700" },
+
+
+
 
   sectionTitle: { fontWeight: "800", color: "#222", marginBottom: 10 },
 
@@ -1173,12 +1292,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e2e8f0",
   },
-  stepBtn: {
-    width: 28, height: 28, borderRadius: 14,
-    alignItems: "center", justifyContent: "center",
-    backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e8f0",
-  },
-  stepText: { fontSize: 16, fontWeight: "800", color: "#111" },
+
   qtyText: { minWidth: 28, textAlign: "center", fontWeight: "700" },
 
   editBtn: {
@@ -1202,4 +1316,76 @@ const styles = StyleSheet.create({
   amount: { fontWeight: "800", fontSize: 14, color: "#111" },
   priceHint: { marginTop: 2, fontSize: 11, color: "#6b7280" },
 
+  modalCard: {
+    width: '90%',
+    padding: 20,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  modalLabel: {
+    fontSize: 14,
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+  modalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  stepBtn: {
+    padding: 10,
+    backgroundColor: '#e0e0e0',
+    borderRadius: 4,
+  },
+  stepText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  modalBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 24,
+  },
+  modalBtn: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  modalCancel: {
+    backgroundColor: '#E0E0E0',
+    marginRight: 12,
+    borderRadius: 8
+  },
+  modalSave: {
+    backgroundColor: '#4CAF50',
+  },
+  modalCancelText: {
+    color: '#333',
+    fontWeight: '500',
+  },
+  modalSaveText: {
+    color: '#fff',
+    fontWeight: '500',
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 8,
+    padding: 10,
+    minWidth: 60,
+    backgroundColor: "#fff",
+  },
 });

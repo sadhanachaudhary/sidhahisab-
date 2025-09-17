@@ -10,7 +10,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import * as Print from "expo-print";
 import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -354,10 +354,7 @@ useFocusEffect(
               onChangeText={setSearch}
               style={styles.searchInput}
             />
-            <TouchableOpacity style={styles.searchBtn}>
-              <MaterialIcons name="search" size={18} color="#fff" />
-              <RnText style={styles.btnText}>Search</RnText>
-            </TouchableOpacity>
+      
           </View>
         </View>
 
@@ -530,9 +527,9 @@ const styles = StyleSheet.create({
     height: 40,
     borderWidth: 1,
     borderColor: "#ccc",
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 12,
-    backgroundColor: "#fff",
+    marginHorizontal: 8
   },
   searchBtn: {
     flexDirection: "row",

@@ -1,12 +1,26 @@
 // src/services/inventoryService.ts
 import api from "./api";
 class inventoryService {
-    createCustomer(data: any) {
-        return api.post("/inventory-service/api/Customer/Create", data, {
-            headers: {
-                "Content-Type": "multipart/form-data",
-            },
-        });
+
+    createCustomer(id: string, tenantId: string, fd: FormData) {
+        let res;
+        try {
+            res = api.post("/inventory-service/api/Customer/Create", fd, {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                    Accept: "application/json",
+                    id: id,
+                    "X-Tenant-ID": tenantId
+                },
+            });
+        } catch (e) {
+            console.log("log error here :", e);
+            throw new Error();
+
+        }
+
+
+        return res;
     }
 
     getCustomers(data: any, id: string, tenantId: string) {
@@ -53,12 +67,12 @@ class inventoryService {
     }
 
     // Product APIs
-    createProduct(id: string, tenantId: string, data: any) {
+    createProduct(id: string, tenantId: string, data: FormData) {
         return api.post("/inventory-service/api/Product/Create", data, {
             headers: {
                 "Content-Type": "multipart/form-data",
-                "Accept": "application/json",
-                "id": id,
+                Accept: "application/json",
+                id: id,
                 "X-Tenant-ID": tenantId
             }
         });

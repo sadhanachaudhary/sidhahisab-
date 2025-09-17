@@ -453,13 +453,12 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: 42,
+    height: 40,
     borderWidth: 1,
-    borderColor: "#ddd",
-    paddingLeft: 12,
-    paddingRight: 12,
-    borderRadius: 20,
-    backgroundColor: "#f9f9f9",
+    borderColor: "#ccc",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginHorizontal: 8
   },
 
   // Buttons

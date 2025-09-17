@@ -57,8 +57,8 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({ label, value, options, 
 };
 
 const styles = StyleSheet.create({
-    container: { marginVertical: 8 },
-    label: { fontSize: 14, fontWeight: "bold", marginVertical: 8 },
+    container: { marginVertical: 4 },
+    label: { fontSize: 14, fontWeight: "bold", marginVertical: 4 },
     dropdown: {
         flexDirection: "row",
         justifyContent: "space-between",
