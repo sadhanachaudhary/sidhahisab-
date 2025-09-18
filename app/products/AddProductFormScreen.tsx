@@ -4,7 +4,7 @@ import CustomDropdown from "@/components/ui/CustomDropdown";
 import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
 import inventoryService from "@/services/inventoryService";
-import { getSelectedTenant, getUserId } from "@/services/TenantService";
+import { getSelectedTenant } from "@/services/TenantService";
 import Checkbox from "expo-checkbox";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
@@ -75,10 +75,12 @@ export default function AddProductFormScreen() {
   useEffect(() => {
     (async () => {
       try {
+                 const tenantId = await getSelectedTenant();
+                    console.log(tenantId.TenantID);
         setLoading(true);
         const [u, c] = await Promise.all([
-          inventoryService.getAllUnits(),
-          inventoryService.getParentCategories(),
+          inventoryService.getAllUnits(tenantId.TenantID),
+          inventoryService.getParentCategories(tenantId.TenantID),
         ]);
         setUnitsList(u?.data ?? []);
         setCategoriesList(c?.data ?? []);
@@ -97,9 +99,8 @@ export default function AddProductFormScreen() {
     (async () => {
       try {
         setPrefilling(true);
-        const id = await getUserId();
         const tenant = await getSelectedTenant();
-        if (!id || !tenant?.TenantID) throw new Error("Missing user/tenant");
+        if ( !tenant?.TenantID) throw new Error("Missing user/tenant");
 
         const filterData = {
           columns: "*",
@@ -121,7 +122,7 @@ export default function AddProductFormScreen() {
           qID: 0,
         };
 
-        const res = await inventoryService.getProductById?.(id, tenant.TenantID, filterData);
+        const res = await inventoryService.getProductById?.( tenant.TenantID, filterData);
         const payload = res?.data;
         const raw = Array.isArray(payload?.results) ? payload.results[0] : payload ?? {};
 
@@ -176,7 +177,6 @@ export default function AddProductFormScreen() {
 
     try {
       setLoading(true);
-      const id = await getUserId();
       const tenant = await getSelectedTenant();
       const tenantId = tenant?.TenantID;
 
@@ -194,10 +194,10 @@ export default function AddProductFormScreen() {
       fd.append("isActive", form.isActive ? "true" : "false");
 
       if (isEdit) {
-        await inventoryService.updateProduct(id!, tenantId, String(productId), fd);
+        await inventoryService.updateProduct(tenantId, String(productId), fd);
         Alert.alert("Success", "Product updated successfully!");
       } else {
-        await inventoryService.createProduct(id!, tenantId, fd);
+        await inventoryService.createProduct(tenantId, fd);
         Alert.alert("Success", "Product created successfully!");
       }
       // @ts-ignore

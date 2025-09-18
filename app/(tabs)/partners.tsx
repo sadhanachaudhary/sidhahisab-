@@ -1,4 +1,3 @@
-import AppHeader from '@/components/AppHeader';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
@@ -66,9 +65,7 @@ export default function Partners() {
     try {
       setLoading(true);
 
-      const id = await getUserId();
       const tenantId = await getSelectedTenant();
-      console.log(id);
       console.log(tenantId.TenantID);
 
       const filterData = {
@@ -83,7 +80,7 @@ export default function Partners() {
         qID: 0,
       };
 
-      const res = await inventoryService.getCustomers(filterData, id!, tenantId.TenantID);
+      const res = await inventoryService.getCustomers(filterData, tenantId.TenantID);
       const data: PagedResponse<APICustomer> = res?.data ?? {
         results: [],
         currentPage: pageNumber,
@@ -132,7 +129,9 @@ export default function Partners() {
         onPress: async () => {
           try {
             setLoading(true);
-            await inventoryService.deleteCustomer(String(customerId));
+            const tenantId = await getSelectedTenant();
+            console.log(tenantId.TenantID);
+            await inventoryService.deleteCustomer(String(customerId), tenantId.TenantID);
             setCustomers((prev) => prev.filter((c) => c.CustomerId !== customerId));
           } catch (error) {
             console.error('Error deleting customer:', error);
@@ -224,9 +223,9 @@ export default function Partners() {
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
-      <View style={{ paddingHorizontal: 16 }}>
+      {/* <View style={{ paddingHorizontal: 16 }}>
         <AppHeader />
-      </View>
+      </View> */}
 
       {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
@@ -284,7 +283,7 @@ export default function Partners() {
             }
           />
 
-        {/* Pagination */}
+          {/* Pagination */}
           <View style={styles.pagination}>
             <RnText style={styles.pageMeta}>
               Page {page} of {pageCount} · {rowCount} products

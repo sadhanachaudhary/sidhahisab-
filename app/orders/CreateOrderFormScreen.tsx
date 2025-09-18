@@ -8,7 +8,7 @@ import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
 import inventoryService from "@/services/inventoryService";
 import orderService from "@/services/orderService";
-import { getSelectedTenant, getUserId } from "@/services/TenantService";
+import { getSelectedTenant } from "@/services/TenantService";
 import { MaterialIcons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useNavigation } from "@react-navigation/native";
@@ -220,20 +220,29 @@ export default function CreateOrderFormScreen() {
   const [newProd, setNewProd] = useState({ Name: "", Price: "", CategoryId: "", Description: "", ReorderLevel: "0", IsActive: "true", MainUnit: "" });
 
   const refreshCustomers = async () => {
-    const id = await getUserId();
     const tenant = await getSelectedTenant();
     const filter = { columns: "*", pageNumber: 1, pageSize: 50, sortData: "", additionalWhere: "(IsDeleted LIKE '0')", searchParams: "[]", tableName: "", sortBy: "DESC", qID: 0 };
-    const fresh = await inventoryService.getCustomers(filter, id!, tenant?.TenantID);
+    const fresh = await inventoryService.getCustomers(filter, tenant?.TenantID);
     const data: PagedResponse<APICustomer> = fresh?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
     setCustomers(data.results ?? []);
     return data.results ?? [];
   };
 
   const refreshProducts = async () => {
-    const id = await getUserId();
     const tenant = await getSelectedTenant();
-    const filter = { columns: "*", pageNumber: 1, pageSize: 50, sortData: "Product_Name desc", searchParams: "[]", tableName: "", sortBy: "ASC", qID: 0 };
-    const fresh = await inventoryService.getProducts(filter, id!, tenant?.TenantID);
+    const ss = {
+      "columns": "*",
+      "pageNumber": 1,
+      "pageSize": 50,
+      "sortData": "CreatedDate desc",
+      "additionalWhere": "(Isdeleted LIKE '0')",
+      "searchParams": "[]",
+      "tableName": "",
+      "sortBy": "DESC",
+      "qID": 0
+    }
+
+    const fresh = await inventoryService.getProducts(ss, tenant?.TenantID);
     const prodData: PagedResponse<APIProduct> = fresh?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
     setProducts(prodData.results ?? []);
     return prodData.results ?? [];
@@ -243,7 +252,6 @@ export default function CreateOrderFormScreen() {
   const createInlineCustomer = async () => {
     try {
       setSavingInline(true);
-      const id = await getUserId();
       const tenant = await getSelectedTenant();
       const fd = new FormData();
       fd.append("Name", newCust.Name);
@@ -255,17 +263,14 @@ export default function CreateOrderFormScreen() {
       // fd.append("UploadDocument", "");
       // fd.append("DomainName", "");
       // Local preview log of FD (nice to have)
-      const dummy = { "Name": "Test5", "Phone": "8853378934" };
       const fdPreview: Record<string, any> = {};
       // @ts-ignore
       for (const [k, v] of fd.entries()) fdPreview[k] = v;
       console.log('📝 Creating customer with:', fdPreview);
 
-      const response = await inventoryService.createCustomer(id!, tenant?.TenantID, fd);
+      const response = await inventoryService.createCustomer( fd,tenant?.TenantID);
       console.log('✅ Customer create response:', response?.data);
-
       const fresh = await refreshCustomers();
-
       // Auto-select the freshly added customer by name (case-insensitive)
       const just = fresh.find(
         (c) => (c.CustomerName || "").trim().toLowerCase() === newCust.Name.trim().toLowerCase()
@@ -288,9 +293,7 @@ export default function CreateOrderFormScreen() {
   const createInlineProduct = async () => {
     try {
       setSavingInline(true);
-      const id = await getUserId();
       const tenant = await getSelectedTenant();
-
       // fallback to first unit if user didn't pick one
       const finalUnitId =
         (newProd.MainUnit && String(newProd.MainUnit)) ||
@@ -298,27 +301,28 @@ export default function CreateOrderFormScreen() {
 
       // fallback for category if not chosen
       const finalCategoryId = newProd.CategoryId || "0";
-
-      // ✅ Build FormData with IDs
+      // Build FormData with IDs
       const fd = new FormData();
       fd.append("Name", (newProd.Name || "").trim());
       fd.append("Price", String(parseFloat(newProd.Price) || 0));
-      fd.append("CategoryId", finalCategoryId);     // ✅ categoryId as string/number
+      fd.append("CategoryId", finalCategoryId);
       fd.append("Description", newProd.Description || "");
+      fd.append("Quantity", "1");
       fd.append("ReorderLevel", newProd.ReorderLevel || "0");
-      fd.append("MainUnit", finalUnitId);           // ✅ unitID as string/number
-      fd.append("isActive", newProd.IsActive || "true"); // API expects "isActive"
+      fd.append("MainUnit", finalUnitId);
+      fd.append("isActive", newProd.IsActive || "true");
 
       console.log("🧾 New Product payload (about to POST):", {
         Name: newProd.Name,
         Price: newProd.Price,
         CategoryId: finalCategoryId,
         MainUnit: finalUnitId,
+        Quantity: "1",
         isActive: newProd.IsActive,
       });
 
-      await inventoryService.createProduct(id!, tenant?.TenantID, fd);
-
+      const ss = await inventoryService.createProduct( tenant?.TenantID, fd);
+      console.log(ss);
       // refresh + auto add to order list
       const fresh = await refreshProducts();
       const just = fresh.find(
@@ -404,7 +408,6 @@ export default function CreateOrderFormScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const id = await getUserId();
         const tenant = await getSelectedTenant();
         const tenantId = tenant?.TenantID;
         const filterCustomerData = {
@@ -418,28 +421,30 @@ export default function CreateOrderFormScreen() {
           sortBy: "DESC",
           qID: 0,
         };
-        const custRes = await inventoryService.getCustomers(filterCustomerData, id!, tenantId);
+        const custRes = await inventoryService.getCustomers(filterCustomerData,  tenantId);
         const custData: PagedResponse<APICustomer> =
           custRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         setCustomers(custData.results ?? []);
-        const filterProductData = {
-          columns: "*",
-          pageNumber: 1,
-          pageSize: 50,
-          sortData: "Product_Name desc",
-          searchParams: "[]",
-          tableName: "",
-          sortBy: "ASC",
-          qID: 0,
-        };
-        const prodRes = await inventoryService.getProducts(filterProductData, id!, tenantId);
+ 
+         const filterProductData  = {
+      "columns": "*",
+      "pageNumber": 1,
+      "pageSize": 50,
+      "sortData": "CreatedDate desc",
+      "additionalWhere": "(Isdeleted LIKE '0')",
+      "searchParams": "[]",
+      "tableName": "",
+      "sortBy": "DESC",
+      "qID": 0
+    }
+        const prodRes = await inventoryService.getProducts(filterProductData, tenantId);
         const prodData: PagedResponse<APIProduct> =
           prodRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         console.log(prodData.results);
         setProducts(prodData.results ?? []);
         const [u, c] = await Promise.all([
-          inventoryService.getAllUnits(),
-          inventoryService.getParentCategories(),
+          inventoryService.getAllUnits(tenantId),
+          inventoryService.getParentCategories(tenantId),
         ]);
         setUnitsList(u?.data ?? []);
         setCategoriesList(c?.data ?? []);
@@ -463,11 +468,10 @@ export default function CreateOrderFormScreen() {
     (async () => {
       try {
         setInitializing(true);
-        const id = await getUserId();
         const tenant = await getSelectedTenant();
         const tenantId = tenant?.TenantID;
 
-        const res = await orderService.getOrderDetails(id!, tenantId, editOrderId);
+        const res = await orderService.getOrderDetails( tenantId, editOrderId);
         const data = (res?.data ?? {}) as APIOrder & Record<string, any>;
 
         // 1) Status (handle Status | status | fallback)
@@ -707,17 +711,16 @@ export default function CreateOrderFormScreen() {
 
     try {
       setSaving(true);
-      const id = await getUserId();
       const tenant = await getSelectedTenant();
       const tenantId = tenant?.TenantID;
 
       if (isEdit && editOrderId) {
         const payload = buildUpdatePayload(editOrderId);
-        await orderService.updateOrder(id!, tenantId, String(editOrderId), payload);
+        await orderService.updateOrder(tenantId, String(editOrderId), payload);
         Alert.alert("Success", "Order updated successfully.");
       } else {
         const payload = buildCreatePayload();
-        await orderService.requestOrder(id!, tenantId, payload);
+        await orderService.requestOrder( tenantId, payload);
         Alert.alert("Success", "Order created successfully.");
       }
 

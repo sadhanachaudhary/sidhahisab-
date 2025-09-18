@@ -73,7 +73,7 @@ const ProfileHeader = () => {
         </TouchableOpacity>
 
         {/* Notifications -> navigates to /notifications */}
-        <TouchableOpacity
+        {/* <TouchableOpacity
           style={styles.notificationContainer}
           onPress={() => router.push("/notifications")}
           activeOpacity={0.8}
@@ -90,7 +90,7 @@ const ProfileHeader = () => {
               </Text>
             </View>
           )}
-        </TouchableOpacity>
+        </TouchableOpacity> */}
       </View>
 
       {/* Tenant Selection Modal */}
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", color: "#a64cf2" },
   roleText: { fontSize: 14, fontWeight: "600", color: "#555" },
   titleContainer: {
-    marginTop: hp(3),
+    marginTop: hp(1),
     flexDirection: "row",
     paddingVertical: hp(2),
     alignItems: "center",

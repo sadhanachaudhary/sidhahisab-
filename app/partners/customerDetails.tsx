@@ -2,6 +2,7 @@ import ScrollContainer from '@/components/RnScrollContainer';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
+import { getSelectedTenant } from '@/services/TenantService';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
@@ -28,7 +29,9 @@ export default function CustomerDetails() {
   const fetchCustomer = async () => {
     try {
       setLoading(true);
-      const response = await inventoryService.getCustomerById(id as string);
+          const tenantId = await getSelectedTenant();
+            console.log(tenantId.TenantID);
+      const response = await inventoryService.getCustomerById(id as string,tenantId.TenantID);
       setCustomer(response.data); // assuming API returns customer object
     } catch (error) {
       console.error('Error fetching customer:', error);

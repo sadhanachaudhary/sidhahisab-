@@ -3,6 +3,7 @@ import ScrollContainer from '@/components/RnScrollContainer';
 import CustomInput from '@/components/ui/CustomInput';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
+import { getSelectedTenant } from '@/services/TenantService';
 import Checkbox from 'expo-checkbox';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -79,7 +80,9 @@ export default function AddCustomerFormScreen() {
   const fetchCustomer = async () => {
     try {
       setInitializing(true);
-      const response = await inventoryService.getCustomerById(id as string);
+      const tenantId = await getSelectedTenant();
+      console.log(tenantId.TenantID);
+      const response = await inventoryService.getCustomerById(id as string, tenantId.TenantID);
       const data = response?.data ?? {};
 
       setCustomerName(data?.name ?? data?.Name ?? '');
@@ -132,12 +135,14 @@ export default function AddCustomerFormScreen() {
       formData.append('ImageURL', 'dummy.png');
       formData.append('UploadDocument', 'doc.pdf');
       formData.append('DomainName', 'example.com');
-
+      const tenantId = await getSelectedTenant();
+      console.log(tenantId.TenantID);
       if (id) {
-        await inventoryService.updateCustomer(id as string, formData);
+
+        await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
         Alert.alert('Success', 'Customer updated successfully!');
       } else {
-        await inventoryService.createCustomer(formData);
+        await inventoryService.createCustomer(formData, tenantId.TenantID);
         Alert.alert('Success', 'Customer created successfully!');
       }
       // @ts-ignore

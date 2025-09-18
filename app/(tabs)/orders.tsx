@@ -1,9 +1,7 @@
-import AppHeader from "@/components/AppHeader";
-import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import orderService from "@/services/orderService";
-import { getSelectedTenant, getUserId } from "@/services/TenantService";
+import { getSelectedTenant } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -132,9 +130,7 @@ export default function Orders() {
     try {
       setLoading(true);
 
-      const id = await getUserId();
       const tenantId = await getSelectedTenant();
-      console.log(id);
       console.log(tenantId.TenantID);
       const filterdata = {
         columns: "*",
@@ -147,7 +143,7 @@ export default function Orders() {
         sortBy: "DESC",
         qID: 0,
       };
-      const res = await orderService.getOrdersInfo(filterdata, id!, tenantId.TenantID);
+      const res = await orderService.getOrdersInfo(filterdata, tenantId.TenantID);
       const data: OrdersResponse = res?.data ?? {
         results: [],
         currentPage: 1,
@@ -168,11 +164,11 @@ export default function Orders() {
     }
   }, []);
 
-useFocusEffect(
-  React.useCallback(() => {
-    fetchOrders(1);
-  }, [fetchOrders])
-);
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchOrders(1);
+    }, [fetchOrders])
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -342,106 +338,106 @@ useFocusEffect(
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
-      <ScrollContainer>
-        <AppHeader />
+      {/* <ScrollContainer> */}
+      {/* <AppHeader /> */}
 
-        {/* Controls */}
-        <View style={styles.controls}>
-          <View style={styles.searchRow}>
-            <TextInput
-              placeholder="Search by Customer or Order Number..."
-              value={search}
-              onChangeText={setSearch}
-              style={styles.searchInput}
-            />
-      
-          </View>
+      {/* Controls */}
+      <View style={styles.controls}>
+        <View style={styles.searchRow}>
+          <TextInput
+            placeholder="Search by Customer or Order Number..."
+            value={search}
+            onChangeText={setSearch}
+            style={styles.searchInput}
+          />
+
         </View>
+      </View>
 
-        {/* List */}
-        {loading ? (
-          <View style={{ paddingTop: 20 }}>
-            <ActivityIndicator />
-          </View>
-        ) : (
-          <>
-            <FlatList
-              data={filtered}
-              keyExtractor={(item) => String(item.OrderId)}
-              renderItem={renderItem}
-              contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
-              ListEmptyComponent={
-                <View style={styles.noDataContainer}>
-                  <RnText style={styles.noDataText}>No orders found</RnText>
-                </View>
-              }
-            />
-
-            {/* Pagination Footer */}
-            <View style={styles.pagination}>
-              <RnText style={styles.pageMeta}>
-                Page {page} of {pageCount} · {rowCount} orders
-              </RnText>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <TouchableOpacity
-                  disabled={page <= 1}
-                  onPress={() => fetchOrders(page - 1)}
-                  style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-                >
-                  <RnText style={styles.pageBtnText}>Prev</RnText>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  disabled={page >= pageCount}
-                  onPress={() => fetchOrders(page + 1)}
-                  style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
-                >
-                  <RnText style={styles.pageBtnText}>Next</RnText>
-                </TouchableOpacity>
+      {/* List */}
+      {loading ? (
+        <View style={{ paddingTop: 20 }}>
+          <ActivityIndicator />
+        </View>
+      ) : (
+        <>
+          <FlatList
+            data={filtered}
+            keyExtractor={(item) => String(item.OrderId)}
+            renderItem={renderItem}
+            contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
+            ListEmptyComponent={
+              <View style={styles.noDataContainer}>
+                <RnText style={styles.noDataText}>No orders found</RnText>
               </View>
-            </View>
-          </>
-        )}
+            }
+          />
 
-        {/* Create modal */}
-        <Modal visible={modalVisible} animationType="fade" transparent>
-          <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
-            <View style={styles.modalSheet}>
+          {/* Pagination Footer */}
+          <View style={styles.pagination}>
+            <RnText style={styles.pageMeta}>
+              Page {page} of {pageCount} · {rowCount} orders
+            </RnText>
+            <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity
-                style={styles.modalItem}
-                onPress={() => {
-                  setModalVisible(false);
-                  router.push("/orders/CreateOrderFormScreen");
-                }}
+                disabled={page <= 1}
+                onPress={() => fetchOrders(page - 1)}
+                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
               >
-                <MaterialIcons name="add-shopping-cart" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-                <RnText>Create New Order</RnText>
+                <RnText style={styles.pageBtnText}>Prev</RnText>
               </TouchableOpacity>
-
               <TouchableOpacity
-                style={styles.modalItem}
-                onPress={() => {
-                  setModalVisible(false);
-                  router.push("/orders/NewPurchageOrderFormScreen");
-                }}
+                disabled={page >= pageCount}
+                onPress={() => fetchOrders(page + 1)}
+                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
               >
-                <MaterialIcons name="receipt" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-                <RnText>New Purchase Order</RnText>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalItem}
-                onPress={() => {
-                  setModalVisible(false);
-                  router.push("/products/AddProductFormScreen");
-                }}
-              >
-                <MaterialIcons name="add-box" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-                <RnText>Add Product</RnText>
+                <RnText style={styles.pageBtnText}>Next</RnText>
               </TouchableOpacity>
             </View>
-          </Pressable>
-        </Modal>
-      </ScrollContainer>
+          </View>
+        </>
+      )}
+
+      {/* Create modal */}
+      <Modal visible={modalVisible} animationType="fade" transparent>
+        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <TouchableOpacity
+              style={styles.modalItem}
+              onPress={() => {
+                setModalVisible(false);
+                router.push("/orders/CreateOrderFormScreen");
+              }}
+            >
+              <MaterialIcons name="add-shopping-cart" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
+              <RnText>Create New Order</RnText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalItem}
+              onPress={() => {
+                setModalVisible(false);
+                router.push("/orders/NewPurchageOrderFormScreen");
+              }}
+            >
+              <MaterialIcons name="receipt" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
+              <RnText>New Purchase Order</RnText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalItem}
+              onPress={() => {
+                setModalVisible(false);
+                router.push("/products/AddProductFormScreen");
+              }}
+            >
+              <MaterialIcons name="add-box" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
+              <RnText>Add Product</RnText>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
+      {/* </ScrollContainer> */}
     </View>
   );
 }

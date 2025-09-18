@@ -17,6 +17,7 @@ import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import orderService from "@/services/orderService";
+import { getSelectedTenant } from "@/services/TenantService";
 
 type OrderDetailLine = {
     orderId: number;
@@ -74,9 +75,9 @@ export default function OrderDetailsScreen() {
         (async () => {
             try {
                 setLoading(true);
-                const tenantId = "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
-                const id = "2f77522d-48bf-458b-d8e9-08dd34668e41";
-                const res = await orderService.getOrderDetails(id, tenantId, Number(orderId));
+                const tenant = await getSelectedTenant();
+                const tenantId = tenant?.TenantID;
+                const res = await orderService.getOrderDetails(tenantId, Number(orderId));
                 const data = res?.data;
                 const mapped: Order = {
                     orderId: data?.orderId,

@@ -1,4 +1,3 @@
-import AppHeader from "@/components/AppHeader";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import inventoryService from "@/services/inventoryService";
@@ -67,9 +66,7 @@ export default function Products() {
   const fetchProducts = useCallback(async (pageNum: number) => {
     try {
       setLoading(true);
-      const id = await getUserId();
       const tenantId = await getSelectedTenant();
-      console.log(id);
       console.log(tenantId.TenantID);
       const filterData = {
         columns: "*",
@@ -81,7 +78,7 @@ export default function Products() {
         sortBy: "ASC",
         qID: 0,
       };
-      const response = await inventoryService.getProducts(filterData, id!, tenantId.TenantID);
+      const response = await inventoryService.getProducts(filterData, tenantId.TenantID);
       const data: PagedResponse<APIProduct> = response?.data ?? {
         results: [],
         currentPage: pageNum,
@@ -222,7 +219,9 @@ export default function Products() {
                       style: "destructive",
                       onPress: async () => {
                         try {
-                          await inventoryService.deleteProduct(String(item.Product_Id));
+                          const tenantId = await getSelectedTenant();
+                          console.log(tenantId.TenantID);
+                          await inventoryService.deleteProduct(String(item.Product_Id), tenantId.TenantID);
                           setProducts((prev) =>
                             prev.filter((p) => p.Product_Id !== item.Product_Id)
                           );
@@ -277,9 +276,9 @@ export default function Products() {
       </TouchableOpacity>
 
       {/* Header */}
-      <View style={{ paddingHorizontal: 16 }}>
+      {/* <View style={{ paddingHorizontal: 16 }}>
         <AppHeader />
-      </View>
+      </View> */}
 
       {/* Search */}
       <View style={[styles.topBar, { paddingHorizontal: 16 }]}>

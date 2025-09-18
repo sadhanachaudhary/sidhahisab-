@@ -3,7 +3,7 @@ import { FontAwesome5, Ionicons, Octicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Tabs, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { Pressable } from "react-native";
+import { Image, Pressable, SafeAreaView, Text } from "react-native";
 
 export default function TabLayout() {
   const router = useRouter();
@@ -23,12 +23,40 @@ export default function TabLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
+      screenOptions={({ route }) => ({
+        headerShown: true,
+        headerStyle: {
+          backgroundColor: Colors.light.background,
+          height: 100,
+        },
+        headerTitle: () => (
+          <Text style={{ fontSize: 18, fontWeight: "700", color: Colors.light.primary }}>
+            {/* {route.name.charAt(0).toUpperCase() + route.name.slice(1)} */}
+            Sidhahisab
+          </Text>
+        ),
+        headerLeft: () => (
+          <Image
+            source={require("../../assets/images/logo.png")} // 👈 your logo here
+            style={{ width: 48, height: 48, marginLeft: 16 }}
+            resizeMode="contain"
+          />
+        ),
+        headerRight: () => (
+          <Pressable
+            onPress={() => router.push("/notifications")}
+            style={{ marginRight: 16 }}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={24}
+              color={Colors.light.primary}
+            />
+          </Pressable>
+        ),
         tabBarStyle: {
           backgroundColor: Colors.light.background,
           paddingBottom: 12,
-          // no extra margin/border/radius around icons
         },
         tabBarActiveTintColor: Colors.light.primary,
         tabBarInactiveTintColor: Colors.light.tabIconDefault,
@@ -41,7 +69,7 @@ export default function TabLayout() {
           fontSize: 12,
           fontWeight: "600",
         },
-      }}
+      })}
     >
       <Tabs.Screen
         name="home"
@@ -101,12 +129,14 @@ export default function TabLayout() {
   );
 }
 
-// keep your custom button to silence ripple/ref warning
+// custom button
 const CustomTabButton = (props: any) => {
   const { ref, ...rest } = props;
   return (
-    <Pressable {...rest} android_ripple={null} style={props.style}>
-      {props.children}
-    </Pressable>
+    <SafeAreaView>
+      <Pressable {...rest} android_ripple={null} style={props.style}>
+        {props.children}
+      </Pressable>
+    </SafeAreaView>
   );
 };
