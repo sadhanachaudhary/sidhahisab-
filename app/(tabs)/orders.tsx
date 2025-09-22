@@ -210,15 +210,111 @@ export default function Orders() {
     }
   };
 
+  // const handlePrintInvoice = async (order: APIOrder) => {
+  //   // Parse first item if present
+  //   const items = safeParse<Array<any>>(order.OrderDetails, []);
+  //   const first = items?.[0];
+  //   const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
+  //   const qty = Number(first?.Quantity ?? 1);
+  //   const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
+
+  //   const html = buildInvoiceHTML({
+  //     orderId: order.OrderId,
+  //     orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
+  //     customer: order.CustomerName || `#${order.CustomerId || "-"}`,
+  //     date: formatDate(order.OrderDate),
+  //     status: order.Status || "-",
+  //     paymentStatus: order.PaymentStatus || "-",
+  //     line: lineName,
+  //     qty,
+  //     total: amount.toFixed(2),
+  //   });
+
+  //   try {
+  //     if (Platform.OS === "ios") {
+  //       await Print.printAsync({ html });
+  //     } else {
+  //       const { uri } = await Print.printToFileAsync({ html });
+  //       if (await Sharing.isAvailableAsync()) {
+  //         await Sharing.shareAsync(uri, {
+  //           mimeType: "application/pdf",
+  //           dialogTitle: `Invoice ${order.OrderNumber || order.OrderId}`,
+  //         });
+  //       }
+  //     }
+  //   } catch (e) {
+  //     console.error("Print error:", e);
+  //   }
+  // };
+
+
+  const wrapHtmlIfNeeded = (raw: string) => {
+    const isFullDoc = /<html[\s\S]*<\/html>/i.test(raw);
+    if (isFullDoc) return raw;
+    // Server often returns a fragment (starts with <meta> / <style> + <div>…)
+    return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+${"" /* keep head minimal; the fragment already carries styles/meta */}
+</head>
+<body>${raw}</body>
+</html>`;
+  };
+
+  const safeParse = <T,>(v: any, d: T): T => {
+    if (!v) return d;
+    if (typeof v === "string") {
+      try { return JSON.parse(v) as T; } catch { return d; }
+    }
+    return v as T;
+  };
+
+  const formatDate = (iso?: string | null) => {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    return isNaN(d.getTime())
+      ? iso
+      : `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  };
+
+
+
   const handlePrintInvoice = async (order: APIOrder) => {
-    // Parse first item if present
+    try {
+      const tenant = await getSelectedTenant();
+      const tenantId = tenant?.TenantID;
+
+      // 1) Try server HTML
+      const res = await orderService.invoiceHtml( tenantId,order.OrderId);
+      const serverHtml: string = typeof res?.data === "string" ? res.data : String(res?.data ?? "");
+
+      const htmlDoc = wrapHtmlIfNeeded(serverHtml);
+
+      if (Platform.OS === "ios") {
+        await Print.printAsync({ html: htmlDoc });
+      } else {
+        const { uri } = await Print.printToFileAsync({ html: htmlDoc });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, {
+            mimeType: "application/pdf",
+            dialogTitle: `Invoice ${order.OrderNumber || order.OrderId}`,
+          });
+        }
+      }
+      return;
+    } catch (err) {
+      console.warn("Invoice HTML fetch/print failed, falling back:", err);
+    }
+
+    // 2) Fallback to your local HTML (keeps your current behavior)
     const items = safeParse<Array<any>>(order.OrderDetails, []);
     const first = items?.[0];
     const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
     const qty = Number(first?.Quantity ?? 1);
     const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
 
-    const html = buildInvoiceHTML({
+    const fallbackHtml = buildInvoiceHTML({
       orderId: order.OrderId,
       orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
       customer: order.CustomerName || `#${order.CustomerId || "-"}`,
@@ -232,9 +328,9 @@ export default function Orders() {
 
     try {
       if (Platform.OS === "ios") {
-        await Print.printAsync({ html });
+        await Print.printAsync({ html: fallbackHtml });
       } else {
-        const { uri } = await Print.printToFileAsync({ html });
+        const { uri } = await Print.printToFileAsync({ html: fallbackHtml });
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, {
             mimeType: "application/pdf",
@@ -243,7 +339,7 @@ export default function Orders() {
         }
       }
     } catch (e) {
-      console.error("Print error:", e);
+      console.error("Print fallback error:", e);
     }
   };
 
@@ -329,10 +425,10 @@ export default function Orders() {
               }
             >
               {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
-              {/* <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText> */}
-            {/* </TouchableOpacity>  */}
+          {/* <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText> */}
+          {/* </TouchableOpacity>  */}
 
-            <View style={styles.chipsWrap}>
+          <View style={styles.chipsWrap}>
             <TouchableOpacity
               style={[styles.chip, { backgroundColor: sChip.bg }]}
               onPress={() => handlePrintInvoice(item)}

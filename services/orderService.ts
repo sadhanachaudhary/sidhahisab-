@@ -38,7 +38,18 @@ class orderService {
         return api.get("/order-service/api/Order/GetAllOrdersDetails");
     }
 
-    getOrderDetails( tenantId: string, orderId: number) {
+    invoiceHtml( tenantId: string, orderId: number) {
+        return api.get(`/nventory-service/api/Invoicehtml/${orderId}`, {
+            headers: {
+                  Accept: "text/plain",
+                'X-Tenant-ID': tenantId,
+            },
+            responseType: "text",
+        });
+
+    }
+
+        getOrderDetails( tenantId: string, orderId: number) {
         return api.get(`/order-service/api/Order/${orderId}`, {
             headers: {
                 'Content-Type': 'application/json',
@@ -52,6 +63,7 @@ class orderService {
     deleteOrder(orderId: number) {
         return api.delete(`/order-service/api/Order/${orderId}`);
     }
+
 }
 
 export default new orderService();
