@@ -1,7 +1,7 @@
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
-import { getSelectedTenant, getUserId } from '@/services/TenantService';
+import { getSelectedTenant } from '@/services/TenantService';
 import { Entypo, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -286,7 +286,7 @@ export default function Partners() {
           {/* Pagination */}
           <View style={styles.pagination}>
             <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} products
+              Page {page} of {pageCount} · {rowCount} Customer
             </RnText>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity

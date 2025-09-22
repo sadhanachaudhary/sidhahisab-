@@ -2,7 +2,9 @@ import api from "./api";
 class orderService {
     requestOrder( tenantId:string, payload: any) {
         return api.post("/order-service/api/Order/RequestOrder", payload, {
+            
             headers: {
+                
                 Accept: "application/json",
                 "Content-Type": "application/json",
                 "X-Tenant-ID": tenantId,
@@ -19,7 +21,7 @@ class orderService {
         });
     }
 
-    getOrdersInfo(data: any, tenantId: string) {
+      getOrdersInfo(data: any,tenantId: string) {
         return api.post("/inventory-service/api/Inventory/global/Orders-info", data, {
             headers: {
                 "X-Tenant-ID": tenantId,
@@ -27,6 +29,7 @@ class orderService {
             },
         });
     }
+    
     getAllOrders() {
         return api.get("/order-service/api/Order/GetAllAsync");
     }

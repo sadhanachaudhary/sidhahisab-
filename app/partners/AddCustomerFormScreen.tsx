@@ -138,7 +138,6 @@ export default function AddCustomerFormScreen() {
       const tenantId = await getSelectedTenant();
       console.log(tenantId.TenantID);
       if (id) {
-
         await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
         Alert.alert('Success', 'Customer updated successfully!');
       } else {

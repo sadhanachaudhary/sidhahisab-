@@ -204,6 +204,7 @@ export default function Products() {
               style={styles.iconButton}
               activeOpacity={0.8}
             >
+
               <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
             </TouchableOpacity>
 
@@ -243,24 +244,23 @@ export default function Products() {
         </View>
 
         {/* BOTTOM: chips */}
-        <View style={styles.bottomRow}>
+        <View style={[styles.bottomRow, { width: '100%' }]}>
           <View style={styles.chip}>
-            <RnText style={styles.chipLabel}>HSN</RnText>
+            <RnText style={styles.chipLabel}>HSN : </RnText>
             <RnText style={styles.chipValue}>{item.HSNCode || "—"}</RnText>
           </View>
 
           <View style={styles.chip}>
-            <RnText style={styles.chipLabel}>Unit</RnText>
+            <RnText style={styles.chipLabel}>Unit : </RnText>
             <RnText style={styles.chipValue}>{item.UnitName || "—"}</RnText>
           </View>
 
           <View style={styles.chip}>
-            <RnText style={styles.chipLabel}>Qty</RnText>
-            <RnText style={styles.chipValue}>
-              {item.Inventory_Quantity ?? 0}
-            </RnText>
+            <RnText style={styles.chipLabel}>Qty : </RnText>
+            <RnText style={styles.chipValue}>{item.Inventory_Quantity ?? 0}</RnText>
           </View>
         </View>
+
       </View>
     );
   };
@@ -421,12 +421,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    justifyContent: "flex-end",   // ➜ align all chips to the right
+    flexWrap: "wrap",              // (optional) wrap if not enough space
   },
+
   chip: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     backgroundColor: "#f8fafc",
     borderRadius: 8,
     borderWidth: 1,

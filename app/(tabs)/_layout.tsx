@@ -1,10 +1,10 @@
+import AppHeader from "@/components/AppHeader";
 import { Colors } from "@/constants/Colors";
 import { FontAwesome5, Ionicons, Octicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Tabs, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { Image, Pressable, SafeAreaView, Text } from "react-native";
-
+import { Image, Pressable, SafeAreaView, View } from "react-native";
 export default function TabLayout() {
   const router = useRouter();
 
@@ -30,10 +30,14 @@ export default function TabLayout() {
           height: 100,
         },
         headerTitle: () => (
-          <Text style={{ fontSize: 18, fontWeight: "700", color: Colors.light.primary }}>
-            {/* {route.name.charAt(0).toUpperCase() + route.name.slice(1)} */}
-            Sidhahisab
-          </Text>
+          // <Text style={{ fontSize: 18, fontWeight: "700", color: Colors.light.primary }}>
+          //   {/* {route.name.charAt(0).toUpperCase() + route.name.slice(1)} */}
+          //   Sidhahisab
+          // </Text>
+            <View style={{marginLeft:8}}>
+                <AppHeader />
+            </View>
+        
         ),
         headerLeft: () => (
           <Image

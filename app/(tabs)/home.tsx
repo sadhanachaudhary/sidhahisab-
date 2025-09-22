@@ -2,9 +2,10 @@
 import { default as styles } from '@/app/tabStyles/home.styles';
 import ScrollContainer from '@/components/RnScrollContainer';
 import RnText from '@/components/RnText';
+import KpiGrid from '@/components/ui/piGrid';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
-import { getSelectedTenant, getUserId } from '@/services/TenantService';
+import { getSelectedTenant } from '@/services/TenantService';
 import { Entypo, FontAwesome5, Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from 'react';
@@ -125,8 +126,12 @@ export default function Home() {
   );
 
   // Trend chart data (fallback if empty)
-  const trendLabels = kpi.trend.length ? kpi.trend.map(t => t.label) : ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-  const trendValues = kpi.trend.length ? kpi.trend.map(t => t.value) : [20, 45, 28, 80, 99, 43];
+  const trendLabels =
+    kpi.trend.length ? kpi.trend.slice(-6).slice(-4).map(t => t.label) :
+      ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+  const trendValues =
+    kpi.trend.slice(-6).length ? kpi.trend.slice(-6).map(t => t.value) :
+      [20, 45, 28, 80, 99, 43];
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
@@ -139,29 +144,14 @@ export default function Home() {
 
       <ScrollContainer>
         {/* KPI Cards */}
-        <View style={styles.cardWrapper}>
-          {Array.from({ length: Math.ceil(dashboardCards.length / 2) }).map((_, rowIndex) => (
-            <View key={rowIndex} style={styles.row}>
-              {dashboardCards.slice(rowIndex * 2, rowIndex * 2 + 2).map((item, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.cardContainer,
-                    {
-                      backgroundColor: item.color,
-                      width: cardWidth,
-                      marginRight: index === 0 ? 10 : 0,
-                      opacity: loadingKpi ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <View style={styles.cardIconWrapper}>{item.icon}</View>
-                  <RnText style={styles.cardTitle}>{item.title}</RnText>
-                  <RnText style={styles.cardValue}>{item.value}</RnText>
-                </View>
-              ))}
-            </View>
-          ))}
+
+        <View style={{ marginTop: 4 }}>
+          <KpiGrid
+            items={dashboardCards}
+            loading={loadingKpi}
+            columns={2}             // keep your 2-col layout
+            cardWidth={cardWidth}   // you already compute this
+          />
         </View>
 
         {/* Charts */}
@@ -174,7 +164,7 @@ export default function Home() {
               labels: trendLabels,
               datasets: [{ data: trendValues, strokeWidth: 2 }],
             }}
-            width={screenWidth - 32}
+            width={screenWidth}
             height={220}
             yAxisLabel="₹"
             chartConfig={{
@@ -186,7 +176,7 @@ export default function Home() {
               labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
             }}
             bezier
-            style={{ borderRadius: 8 }}
+            style={{ borderRadius: 8,width:'100%' }}
           />
 
           <RnText style={{ fontSize: 16, fontWeight: "bold", marginVertical: 8 }}>

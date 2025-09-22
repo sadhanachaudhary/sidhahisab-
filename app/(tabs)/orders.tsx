@@ -76,12 +76,21 @@ const safeParse = <T,>(v: any, fallback: T): T => {
   if (Array.isArray(v) || typeof v === "object") return v as T;
   return fallback;
 };
-
 const formatDate = (iso?: string | null) => {
   if (!iso) return "-";
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString();
+  if (isNaN(d.getTime())) return iso;
+
+  return d.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true, // show AM/PM
+  });
 };
+
 
 const money = (n?: number | null) => {
   const val = typeof n === "number" ? n : 0;
@@ -129,21 +138,31 @@ export default function Orders() {
   const fetchOrders = useCallback(async (pageNum = 1) => {
     try {
       setLoading(true);
-
       const tenantId = await getSelectedTenant();
       console.log(tenantId.TenantID);
-      const filterdata = {
-        columns: "*",
-        pageNumber: pageNum,
-        pageSize: 10,
-        sortData: "", // "OrderDate desc" if you prefer
-        additionalWhere: "",
-        searchParams: "[]",
-        tableName: "",
-        sortBy: "DESC",
-        qID: 0,
-      };
-      const res = await orderService.getOrdersInfo(filterdata, tenantId.TenantID);
+      // const filterdata = {
+      //   columns: "*",
+      //   pageNumber: pageNum,
+      //   pageSize: 50,
+      //   sortData: "", 
+      //   additionalWhere: "",
+      //   searchParams: "[]",
+      //   tableName: "",
+      //   sortBy: "DESC",
+      //   qID: 0,
+      // };
+      const sss = {
+        "columns": "*",
+        "pageNumber": 1,
+        "pageSize": 10,
+        "sortData": "",
+        "additionalWhere": "",
+        "searchParams": "[]",
+        "tableName": "",
+        "sortBy": "DESC",
+        "qID": 0
+      }
+      const res = await orderService.getOrdersInfo(sss, tenantId.TenantID);
       const data: OrdersResponse = res?.data ?? {
         results: [],
         currentPage: 1,
@@ -247,9 +266,7 @@ export default function Orders() {
             </RnText>
           </View>
           <View style={styles.chipsWrap}>
-            <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
-              <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
-            </View>
+
             <View style={[styles.chip, { backgroundColor: pChip.bg }]}>
               <RnText style={[styles.chipText, { color: pChip.fg }]}>{pChip.text}</RnText>
             </View>
@@ -258,14 +275,9 @@ export default function Orders() {
 
         {/* Row 2: meta */}
         <View style={styles.metaRow}>
-          {!!item.Estimate_No && (
-            <View style={styles.metaItem}>
-              <MaterialIcons name="description" size={14} color="#64748b" />
-              <RnText style={styles.metaText} numberOfLines={1}>
-                Est: {item.Estimate_No}
-              </RnText>
-            </View>
-          )}
+          <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
+            <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
+          </View>
           {!!item.TokenNo && (
             <View style={styles.metaItem}>
               <MaterialIcons name="confirmation-number" size={14} color="#64748b" />
@@ -306,7 +318,7 @@ export default function Orders() {
           </TouchableOpacity>
 
           {/* NEW: Edit */}
-          <View style={styles.chipsWrap}>
+          {/* <View style={styles.chipsWrap}>
             <TouchableOpacity
               style={[styles.chip, { backgroundColor: sChip.bg }]}
               onPress={() =>
@@ -317,7 +329,16 @@ export default function Orders() {
               }
             >
               {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
-              <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText>
+              {/* <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText> */}
+            {/* </TouchableOpacity>  */}
+
+            <View style={styles.chipsWrap}>
+            <TouchableOpacity
+              style={[styles.chip, { backgroundColor: sChip.bg }]}
+              onPress={() => handlePrintInvoice(item)}
+            >
+              {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
+              <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Share</RnText>
             </TouchableOpacity>
 
             <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>

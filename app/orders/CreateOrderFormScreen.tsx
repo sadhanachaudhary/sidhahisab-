@@ -18,11 +18,13 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   View
 } from "react-native";
 
@@ -267,8 +269,7 @@ export default function CreateOrderFormScreen() {
       // @ts-ignore
       for (const [k, v] of fd.entries()) fdPreview[k] = v;
       console.log('📝 Creating customer with:', fdPreview);
-
-      const response = await inventoryService.createCustomer( fd,tenant?.TenantID);
+      const response = await inventoryService.createCustomer(fd, tenant?.TenantID);
       console.log('✅ Customer create response:', response?.data);
       const fresh = await refreshCustomers();
       // Auto-select the freshly added customer by name (case-insensitive)
@@ -321,7 +322,7 @@ export default function CreateOrderFormScreen() {
         isActive: newProd.IsActive,
       });
 
-      const ss = await inventoryService.createProduct( tenant?.TenantID, fd);
+      const ss = await inventoryService.createProduct(tenant?.TenantID, fd);
       console.log(ss);
       // refresh + auto add to order list
       const fresh = await refreshProducts();
@@ -367,9 +368,41 @@ export default function CreateOrderFormScreen() {
   const [unitsList, setUnitsList] = useState<Unit[]>([]);
   useLayoutEffect(() => {
     navigation.setOptions({
+
       title: isEdit ? "Edit Order" : "Create New Order",
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
+      headerRight: () => (
+        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
+
+
+          <TouchableOpacity
+            onPress={handleSave}
+            disabled={saving}
+            style={{
+              width: '100%',
+              marginRight: 12,
+              backgroundColor: Colors.light.primary,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 18,
+              opacity: saving ? 0.7 : 1,
+
+            }}
+            activeOpacity={0.85}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={{ color: "#fff", fontWeight: "800" }}>
+                {isEdit ? "Update Order" : "Save Order"}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ),
+
+
     });
   }, [navigation, isEdit]);
 
@@ -403,7 +436,17 @@ export default function CreateOrderFormScreen() {
     setCustomLabels((prev) => [...prev, { id: newId, label: "", value: "", amount: 0 }]);
   };
 
+  // enable on Android
+  if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+  }
 
+  const [summaryOpen, setSummaryOpen] = useState<boolean>(true);
+
+  const toggleSummary = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSummaryOpen((s) => !s);
+  };
   /** ---------- Fetch base data ---------- */
   useEffect(() => {
     (async () => {
@@ -421,22 +464,22 @@ export default function CreateOrderFormScreen() {
           sortBy: "DESC",
           qID: 0,
         };
-        const custRes = await inventoryService.getCustomers(filterCustomerData,  tenantId);
+        const custRes = await inventoryService.getCustomers(filterCustomerData, tenantId);
         const custData: PagedResponse<APICustomer> =
           custRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
         setCustomers(custData.results ?? []);
- 
-         const filterProductData  = {
-      "columns": "*",
-      "pageNumber": 1,
-      "pageSize": 50,
-      "sortData": "CreatedDate desc",
-      "additionalWhere": "(Isdeleted LIKE '0')",
-      "searchParams": "[]",
-      "tableName": "",
-      "sortBy": "DESC",
-      "qID": 0
-    }
+
+        const filterProductData = {
+          "columns": "*",
+          "pageNumber": 1,
+          "pageSize": 50,
+          "sortData": "CreatedDate desc",
+          "additionalWhere": "(Isdeleted LIKE '0')",
+          "searchParams": "[]",
+          "tableName": "",
+          "sortBy": "DESC",
+          "qID": 0
+        }
         const prodRes = await inventoryService.getProducts(filterProductData, tenantId);
         const prodData: PagedResponse<APIProduct> =
           prodRes?.data ?? { results: [], currentPage: 1, pageCount: 1, pageSize: 50, rowCount: 0 };
@@ -471,7 +514,7 @@ export default function CreateOrderFormScreen() {
         const tenant = await getSelectedTenant();
         const tenantId = tenant?.TenantID;
 
-        const res = await orderService.getOrderDetails( tenantId, editOrderId);
+        const res = await orderService.getOrderDetails(tenantId, editOrderId);
         const data = (res?.data ?? {}) as APIOrder & Record<string, any>;
 
         // 1) Status (handle Status | status | fallback)
@@ -708,22 +751,24 @@ export default function CreateOrderFormScreen() {
   const handleSave = async () => {
     if (!customer) return Alert.alert("Validation", "Please select a customer");
     if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
-
     try {
       setSaving(true);
       const tenant = await getSelectedTenant();
       const tenantId = tenant?.TenantID;
-
+      console.log("TenentId", tenantId);
       if (isEdit && editOrderId) {
         const payload = buildUpdatePayload(editOrderId);
-        await orderService.updateOrder(tenantId, String(editOrderId), payload);
+        console.log("Order payload data logging...", payload);
+        const res = await orderService.updateOrder(tenantId, String(editOrderId), payload);
+        console.log("Order updated...", res);
         Alert.alert("Success", "Order updated successfully.");
       } else {
         const payload = buildCreatePayload();
-        await orderService.requestOrder( tenantId, payload);
+        console.log("Order payload data logging...", payload);
+        const res = await orderService.requestOrder(tenantId, payload);
+        console.log("Order Created...", res);
         Alert.alert("Success", "Order created successfully.");
       }
-
       // @ts-ignore
       navigation.goBack();
     } catch (err: any) {
@@ -986,30 +1031,77 @@ export default function CreateOrderFormScreen() {
             )}
           </View>
           {/* Totals */}
-          <View style={{ height: 8 }}></View>
+          {/* Totals (Expandable Summary) */}
+          <View style={{ height: 8 }} />
+
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Summary</Text>
-            <View style={styles.totalsLineRow}>
-              <Text style={styles.totalsLabel}>Total</Text>
-              <Text style={styles.totalsValue}>₹{totalAmount.toFixed(2)}</Text>
-            </View>
-            <View style={styles.totalsLineRow}>
-              <Text style={styles.totalsLabel}>Round Off</Text>
-              <Text style={styles.totalsValue}>{roundOffStr}</Text>
-            </View>
-            <View style={[styles.totalsLineRow, { marginTop: 6 }]}>
-              <Text style={[styles.totalsLabel, styles.totalsStrong]}>Grand Total</Text>
-              <Text style={[styles.totalsValue, styles.totalsStrong]}>₹{grandTotal.toFixed(2)}</Text>
-            </View>
+            {/* Header row – tap to expand/collapse */}
+            <TouchableOpacity
+              onPress={toggleSummary}
+              activeOpacity={0.8}
+              style={styles.summaryHeader}
+            >
+              <Text style={styles.sectionTitle}>Summary</Text>
+
+              <View style={styles.summaryRight}>
+                <Text style={styles.summaryGrandTotal}>₹{grandTotal.toFixed(2)}</Text>
+                <MaterialIcons
+                  name="expand-more"
+                  size={26}
+                  color="#374151"
+                  style={{
+                    transform: [{ rotate: summaryOpen ? "180deg" : "0deg" }],
+                    marginLeft: 6,
+                  }}
+                />
+              </View>
+            </TouchableOpacity>
+
+            {/* Body (collapsible) */}
+            {summaryOpen && (
+              <View>
+                <View style={styles.totalsLineRow}>
+                  <Text style={styles.totalsLabel}>Total</Text>
+                  <Text style={styles.totalsValue}>₹{totalAmount.toFixed(2)}</Text>
+                </View>
+                <View style={styles.totalsLineRow}>
+                  <Text style={styles.totalsLabel}>Round Off</Text>
+                  <Text style={styles.totalsValue}>{roundOffStr}</Text>
+                </View>
+                <View style={[styles.totalsLineRow, { marginTop: 6 }]}>
+                  <Text style={[styles.totalsLabel, styles.totalsStrong]}>Grand Total</Text>
+                  <Text style={[styles.totalsValue, styles.totalsStrong]}>₹{grandTotal.toFixed(2)}</Text>
+                </View>
+
+                {/* Save button INSIDE summary */}
+                <TouchableOpacity
+                  onPress={handleSave}
+                  disabled={saving}
+                  activeOpacity={0.9}
+                  style={[styles.summarySaveBtn, { opacity: saving ? 0.7 : 1 }]}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.summarySaveText}>
+                      {isEdit ? "Update Order" : "Save Order"}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
-          <View style={{ height: 12 }} />
-          <TouchableOpacity
+
+          <View style={{ height: 20 }} />
+
+
+          {/* <TouchableOpacity
             onPress={handleSave}
             style={[styles.saveBtn, { opacity: saving ? 0.7 : 1 }]}
             disabled={saving}
           >
             {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{isEdit ? "Update Order" : "Save Order"}</Text>}
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
           <View style={{ height: 20 }} />
         </View>
@@ -1391,4 +1483,36 @@ const styles = StyleSheet.create({
     minWidth: 60,
     backgroundColor: "#fff",
   },
+  summaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 2,
+  },
+
+  summaryRight: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  summaryGrandTotal: {
+    fontWeight: "900",
+    color: "#111827",
+    fontSize: 16,
+  },
+
+  summarySaveBtn: {
+    marginTop: 12,
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+
+  summarySaveText: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 14,
+  },
+
 });

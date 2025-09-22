@@ -1,4 +1,3 @@
-import AppHeader from "@/components/AppHeader";
 import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
@@ -161,8 +160,9 @@ export default function Profile() {
   return (
     <ScrollContainer>
       <View style={styles.container}>
-        <AppHeader />
+        {/* <AppHeader /> */}
         {/* HERO / HEADER */}
+        <View style={{height:16}}/>
         <View style={styles.headerRow}>
           {/* Left: Logo / User Image */}
           <View style={styles.logoWrap}>
