@@ -314,9 +314,8 @@ function initials(name?: string) {
   const b = parts.length > 1 ? parts[parts.length - 1]?.[0] || "" : "";
   return (a + b || a).toUpperCase();
 }
-
-
 export default LoginWithEmail;
+
 
 const styles = StyleSheet.create({
   container: {

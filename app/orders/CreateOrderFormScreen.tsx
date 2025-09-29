@@ -1,4 +1,3 @@
-// screens/CreateOrderFormScreen.tsx
 import ScrollContainer from "@/components/RnScrollContainer";
 import AddCustomerModal from "@/components/ui/AddCustomerModal";
 import AddProductModal from "@/components/ui/AddProductModal";
@@ -205,7 +204,6 @@ const normalizeOrderRow = (it: any): OrderRow => {
     orderDetailId,
   };
 };
-
 /** ================== Screen ================== */
 export default function CreateOrderFormScreen() {
   const navigation = useNavigation();
@@ -250,7 +248,6 @@ export default function CreateOrderFormScreen() {
     return prodData.results ?? [];
   };
 
-  // in CreateOrderFormScreen.tsx
   const createInlineCustomer = async () => {
     try {
       setSavingInline(true);
@@ -374,8 +371,6 @@ export default function CreateOrderFormScreen() {
       headerTintColor: Colors.dark.white,
       headerRight: () => (
         <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
-
-
           <TouchableOpacity
             onPress={handleSave}
             disabled={saving}

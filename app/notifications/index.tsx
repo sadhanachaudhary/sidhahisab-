@@ -40,7 +40,6 @@ const DUMMY_NOTIFICATIONS: NotificationItem[] = [
 
 export default function NotificationsScreen() {
     const navigation = useNavigation();
-
     useLayoutEffect(() => {
         navigation.setOptions({
             title: "Notifications",

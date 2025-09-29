@@ -1,47 +1,31 @@
+// app/(tabs)/_layout.tsx
 import AppHeader from "@/components/AppHeader";
 import { Colors } from "@/constants/Colors";
 import { FontAwesome5, Ionicons, Octicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Tabs, useRouter } from "expo-router";
-import { useEffect } from "react";
+import React from "react";
 import { Image, Pressable, SafeAreaView, View } from "react-native";
+
 export default function TabLayout() {
   const router = useRouter();
 
-  useEffect(() => {
-    const check = async () => {
-      const token = await AsyncStorage.getItem("token");
-      if (!token) {
-        router.replace("/auth/loginwithemail");
-      } else {
-        router.replace("/(tabs)/home");
-        console.log(`Token found: ${token}`);
-      }
-    };
-    check();
-  }, []);
-
   return (
     <Tabs
-      screenOptions={({ route }) => ({
+      initialRouteName="home"
+      screenOptions={{
         headerShown: true,
         headerStyle: {
           backgroundColor: Colors.light.background,
           height: 100,
         },
         headerTitle: () => (
-          // <Text style={{ fontSize: 18, fontWeight: "700", color: Colors.light.primary }}>
-          //   {/* {route.name.charAt(0).toUpperCase() + route.name.slice(1)} */}
-          //   Sidhahisab
-          // </Text>
-            <View style={{marginLeft:8}}>
-                <AppHeader />
-            </View>
-        
+          <View style={{ marginLeft: 8 }}>
+            <AppHeader />
+          </View>
         ),
         headerLeft: () => (
           <Image
-            source={require("../../assets/images/logo.png")} // 👈 your logo here
+            source={require("../../assets/images/logo.png")}
             style={{ width: 48, height: 48, marginLeft: 16 }}
             resizeMode="contain"
           />
@@ -73,7 +57,7 @@ export default function TabLayout() {
           fontSize: 12,
           fontWeight: "600",
         },
-      })}
+      }}
     >
       <Tabs.Screen
         name="home"

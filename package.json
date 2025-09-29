@@ -54,7 +54,8 @@
     "redux": "^5.0.1",
     "expo-print": "~14.1.4",
     "expo-sharing": "~13.1.5",
-    "expo-linear-gradient": "~14.1.5"
+    "expo-linear-gradient": "~14.1.5",
+    "react-native-svg": "15.11.2"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

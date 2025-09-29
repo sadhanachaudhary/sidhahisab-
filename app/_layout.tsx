@@ -15,18 +15,10 @@ export default function RootLayout() {
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
   const [checkingLogin, setCheckingLogin] = useState(true);
-
-
   useEffect(() => {
     const checkLoginStatus = async () => {
       try {
         const token = await AsyncStorage.getItem('token');
-        // if (token) {
-        //   console.log(`Token exists, redirecting to home ${token}`);
-        //   // Navigate and stop further rendering of RootLayout's auth stack
-        //   router.push('/(tabs)/home');
-        //   return; // Prevent continuing into the <Stack> rendering
-        // }
         if (token) {
           return <Redirect href="/(tabs)/home" />;
         } else {
@@ -40,7 +32,6 @@ export default function RootLayout() {
     };
     checkLoginStatus();
   }, []);
-
   // While checking or fonts are loading, show spinner
   if (!fontsLoaded || checkingLogin) {
     return (
@@ -49,8 +40,6 @@ export default function RootLayout() {
       </View>
     );
   }
-
-  // Render only if user is NOT redirected
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
@@ -64,7 +53,7 @@ export default function RootLayout() {
         <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: false }} />
         <Stack.Screen name="EditProfileScreen" options={{ headerShown: false }} />
         <Stack.Screen name="CustomerDetails" options={{ headerShown: false }} />
-        <Stack.Screen name="+not-found"/>
+        <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

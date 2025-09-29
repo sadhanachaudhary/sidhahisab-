@@ -2,7 +2,7 @@
 import api from "./api";
 class inventoryService {
 
-    createCustomer(fd: FormData,tenantId: string, ) {
+    createCustomer(fd: FormData, tenantId: string,) {
         let res;
         try {
             res = api.post("/inventory-service/api/Customer/Create", fd, {
@@ -22,7 +22,7 @@ class inventoryService {
         return res;
     }
 
-    getCustomers(data: any,tenantId: string) {
+    getCustomers(data: any, tenantId: string) {
         return api.post("/inventory-service/api/Inventory/global/Customer-info", data, {
             headers: {
                 "X-Tenant-ID": tenantId,
@@ -31,18 +31,8 @@ class inventoryService {
         });
     }
 
-    getCustomerById(customerId: string,tenantId:string) {
-        return api.get(`/inventory-service/api/Customer/GetById?id=${customerId}`,{
-               headers: {
-                "X-Tenant-ID": tenantId,
-                "Content-Type": "application/json",
-                Accept: "application/json",
-            }
-        });
-    }
-
-    updateCustomer(customerId: string, data: any, tenantId: string) {
-        return api.put(`/inventory-service/api/Customer/Updatedby/${customerId}`, data, {
+    getCustomerById(customerId: string, tenantId: string) {
+        return api.get(`/inventory-service/api/Customer/GetById?id=${customerId}`, {
             headers: {
                 "X-Tenant-ID": tenantId,
                 "Content-Type": "application/json",
@@ -51,9 +41,34 @@ class inventoryService {
         });
     }
 
-    deleteCustomer(customerId: string,tenantId:string) {
-        return api.delete(`/inventory-service/api/Customer?customerId=${customerId}`,{
-               headers: {
+    // services/inventoryService.ts  (add this next to your other calls)
+getTransactions(filter: any, tenantId: string) {
+  return api.post(
+    "/inventory-service/api/Inventory/global/Transactions-info",
+    filter,
+    {
+      headers: {
+        "X-Tenant-ID": tenantId,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+    }
+  );
+}
+
+    updateCustomer(customerId: string, data: any, tenantId: string) {
+        return api.put(`/inventory-service/api/Customer/Updatedby/${customerId}`, data, {
+            headers: {
+                "X-Tenant-ID": tenantId,
+                "Content-Type": "multipart/form-data",
+                Accept: "application/json",
+            }
+        });
+    }
+
+    deleteCustomer(customerId: string, tenantId: string) {
+        return api.delete(`/inventory-service/api/Customer?customerId=${customerId}`, {
+            headers: {
                 "X-Tenant-ID": tenantId,
                 "Content-Type": "application/json",
                 Accept: "application/json",
@@ -124,9 +139,9 @@ class inventoryService {
         });
     }
 
-    getCategoriesInfo(tenantId:string) {
-        return api.get("/inventory-service/api/Inventory/global/Categories-info",{
-               headers: {
+    getCategoriesInfo(tenantId: string) {
+        return api.get("/inventory-service/api/Inventory/global/Categories-info", {
+            headers: {
                 "X-Tenant-ID": tenantId,
                 "Content-Type": "application/json",
                 Accept: "application/json",
@@ -143,9 +158,9 @@ class inventoryService {
             }
         });
     }
-    getUserTenants(tenantId:string) {
-        return api.get("/tenant-service/api/Tenant/user-tenants",{
-               headers: {
+    getUserTenants(tenantId: string) {
+        return api.get("/tenant-service/api/Tenant/user-tenants", {
+            headers: {
                 "X-Tenant-ID": tenantId,
                 "Content-Type": "application/json",
                 Accept: "application/json",

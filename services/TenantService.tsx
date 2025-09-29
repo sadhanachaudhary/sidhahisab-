@@ -44,13 +44,16 @@ export const setSelectedTenant = async (tenant: any) => {
   }
 };
 
-// ✅ Get selected tenant
-export const getSelectedTenant = async () => {
+
+
+export const getSelectedTenant = async (): Promise<any | null> => {
   try {
-    const tenant = await AsyncStorage.getItem(SELECTED_TENANT_KEY);
-    return tenant ? JSON.parse(tenant) : null; // ✅ parse back to object
-  } catch (error) {
-    console.error("Error getting selected tenant:", error);
+    const json = await AsyncStorage.getItem(SELECTED_TENANT_KEY);
+    if (!json) return null;
+    return JSON.parse(json);
+  } catch {
+    // if it gets corrupted, recover instead of crashing
+    await AsyncStorage.removeItem(SELECTED_TENANT_KEY);
     return null;
   }
 };

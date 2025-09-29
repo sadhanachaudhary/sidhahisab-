@@ -75,8 +75,8 @@ export default function AddProductFormScreen() {
   useEffect(() => {
     (async () => {
       try {
-                 const tenantId = await getSelectedTenant();
-                    console.log(tenantId.TenantID);
+        const tenantId = await getSelectedTenant();
+        console.log(tenantId.TenantID);
         setLoading(true);
         const [u, c] = await Promise.all([
           inventoryService.getAllUnits(tenantId.TenantID),
@@ -100,7 +100,7 @@ export default function AddProductFormScreen() {
       try {
         setPrefilling(true);
         const tenant = await getSelectedTenant();
-        if ( !tenant?.TenantID) throw new Error("Missing user/tenant");
+        if (!tenant?.TenantID) throw new Error("Missing user/tenant");
 
         const filterData = {
           columns: "*",
@@ -122,7 +122,7 @@ export default function AddProductFormScreen() {
           qID: 0,
         };
 
-        const res = await inventoryService.getProductById?.( tenant.TenantID, filterData);
+        const res = await inventoryService.getProductById?.(tenant.TenantID, filterData);
         const payload = res?.data;
         const raw = Array.isArray(payload?.results) ? payload.results[0] : payload ?? {};
 
@@ -228,7 +228,6 @@ export default function AddProductFormScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollContainer>
-        {/* Full-screen loader */}
         {(loading || prefilling) && (
           <View style={styles.loaderOverlay}>
             <ActivityIndicator size="large" color={Colors.light.primary} />
@@ -236,149 +235,121 @@ export default function AddProductFormScreen() {
         )}
 
         <View style={styles.container}>
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <Text style={styles.h1}>{isEdit ? "Edit Product" : "Add Product"}</Text>
-            <View
-              style={[
-                styles.statusPill,
-                { backgroundColor: form.isActive ? "#e8f7ef" : "#f3f4f6" },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusText,
-                  { color: form.isActive ? "#10b981" : "#64748b" },
-                ]}
-              >
-                {form.isActive ? "ACTIVE" : "INACTIVE"}
-              </Text>
-            </View>
-          </View>
-
-          {/* Identity */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Identity</Text>
-            <Field
-              label="Name"
-              value={form.Name}
-              onChangeText={(t) => handleChange("Name", t)}
-              placeholder="e.g. ZUMBI"
-              error={errors.Name}
-              disabled={disabled}
-            />
-            <Field
-              label="HSN Code"
-              value={form.hsnCode}
-              onChangeText={(t) => handleChange("hsnCode", t)}
-              placeholder="e.g. 0000"
-              disabled={disabled}
-            />
-            <View style={{ height: 8 }} />
-            <Text style={styles.label}>Category</Text>
+          <Field
+            label="Name"
+            value={form.Name}
+            onChangeText={(t) => handleChange("Name", t)}
+            placeholder="e.g. ZUMBI"
+            error={errors.Name}
+            disabled={disabled}
+          />
+          <Field
+            label="HSN Code"
+            value={form.hsnCode}
+            onChangeText={(t) => handleChange("hsnCode", t)}
+            placeholder="e.g. 0000"
+            disabled={disabled}
+          />
             <CustomDropdown
-              label=""
-              value={categoriesList.find((x) => x.categoryId === form.CategoryId)?.name || ""}
-              options={categoriesList.map((x) => x.name)}
-              onSelect={(name) => {
-                const c = categoriesList.find((x) => x.name === name);
-                if (c) handleChange("CategoryId", c.categoryId);
-              }}
-            />
-            {errors.CategoryId ? <Text style={styles.errorText}>{errors.CategoryId}</Text> : null}
+            label="Category"
+            value={categoriesList.find((x) => x.categoryId === form.CategoryId)?.name || ""}
+            options={categoriesList.map((x) => x.name)}
+            onSelect={(name) => {
+              const c = categoriesList.find((x) => x.name === name);
+              if (c) handleChange("CategoryId", c.categoryId);
+            }}
+          />
+          {errors.CategoryId ? <Text style={styles.errorText}>{errors.CategoryId}</Text> : null}
 
-            <View style={{ height: 8 }} />
-            <Text style={styles.label}>Main Unit</Text>
-            <CustomDropdown
-              label=""
-              value={unitsList.find((u) => u.unitID === form.MainUnit)?.unitName || ""}
-              options={unitsList.map((u) => u.unitName)}
-              onSelect={(name) => {
-                const u = unitsList.find((x) => x.unitName === name);
-                if (u) handleChange("MainUnit", u.unitID);
-              }}
-            />
-            {errors.MainUnit ? <Text style={styles.errorText}>{errors.MainUnit}</Text> : null}
-          </View>
+          <CustomDropdown
+            label="Main Unit"
+            value={unitsList.find((u) => u.unitID === form.MainUnit)?.unitName || ""}
+            options={unitsList.map((u) => u.unitName)}
+            onSelect={(name) => {
+              const u = unitsList.find((x) => x.unitName === name);
+              if (u) handleChange("MainUnit", u.unitID);
+            }}
+          />
+          {errors.MainUnit ? <Text style={styles.errorText}>{errors.MainUnit}</Text> : null}
 
           {/* Pricing & Stock */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Pricing & Stock</Text>
 
-            <Text style={styles.label}>Price</Text>
-            <View style={styles.stepRow}>
-              <TouchableOpacity onPress={decPrice} style={styles.stepBtn} disabled={disabled}>
-                <Text style={styles.stepText}>–</Text>
-              </TouchableOpacity>
-              <CustomInput
-                placeholder="0.00"
-                keyboardType="numeric"
-                value={String(form.Price)}
-                onChangeText={(t) =>
-                  handleChange("Price", t ? Math.max(0, parseFloat(t.replace(/[^0-9.]/g, "")) || 0) : 0)
-                }
-                style={[styles.input, { flex: 1 }]}
-              // editable={!disabled}
-              />
-              <TouchableOpacity onPress={incPrice} style={styles.stepBtn} disabled={disabled}>
-                <Text style={styles.stepText}>+</Text>
-              </TouchableOpacity>
-            </View>
-            {errors.Price ? <Text style={styles.errorText}>{errors.Price}</Text> : null}
-
-            <View style={{ height: 10 }} />
-            <Text style={styles.label}>Quantity</Text>
-            <View style={styles.stepRow}>
-              <TouchableOpacity onPress={decQty} style={styles.stepBtn} disabled={disabled}>
-                <Text style={styles.stepText}>–</Text>
-              </TouchableOpacity>
-              <CustomInput
-                placeholder="0"
-                keyboardType="numeric"
-                value={String(form.Quantity)}
-                onChangeText={(t) =>
-                  handleChange("Quantity", t ? Math.max(0, parseInt(t.replace(/[^0-9]/g, "")) || 0) : 0)
-                }
-                style={[styles.input, { flex: 1 }]}
-              // editable={!disabled}
-              />
-              <TouchableOpacity onPress={incQty} style={styles.stepBtn} disabled={disabled}>
-                <Text style={styles.stepText}>+</Text>
-              </TouchableOpacity>
-            </View>
-            {errors.Quantity ? <Text style={styles.errorText}>{errors.Quantity}</Text> : null}
-          </View>
-
-          {/* Description */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Description</Text>
+          <Text style={styles.label}>Price</Text>
+          <View style={styles.stepRow}>
+            <TouchableOpacity onPress={decPrice} style={styles.stepBtn} disabled={disabled}>
+              <Text style={styles.stepText}>–</Text>
+            </TouchableOpacity>
             <CustomInput
-              placeholder="Notes, flavor, size…"
-              value={form.Description}
-              onChangeText={(t) => handleChange("Description", t)}
-              multiline
-              style={styles.input}
+              placeholder="0.00"
+              keyboardType="numeric"
+              value={String(form.Price)}
+              onChangeText={(t) =>
+                handleChange("Price", t ? Math.max(0, parseFloat(t.replace(/[^0-9.]/g, "")) || 0) : 0)
+              }
+              style={[styles.input, { flex: 1 }]}
             // editable={!disabled}
             />
+            <TouchableOpacity onPress={incPrice} style={styles.stepBtn} disabled={disabled}>
+              <Text style={styles.stepText}>+</Text>
+            </TouchableOpacity>
           </View>
+          {errors.Price ? <Text style={styles.errorText}>{errors.Price}</Text> : null}
 
-          {/* Status & Tax */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Status & Tax</Text>
-            <View style={styles.checkboxRow}>
-              <Checkbox
-                value={form.isActive}
-                onValueChange={(val) => handleChange("isActive", val)}
-                style={styles.checkbox}
-                disabled={disabled}
-              />
-              <Text>Mark as Active</Text>
-            </View>
+          <View style={{ height: 10 }} />
+          <Text style={styles.label}>Quantity</Text>
+          <View style={styles.stepRow}>
+            <TouchableOpacity onPress={decQty} style={styles.stepBtn} disabled={disabled}>
+              <Text style={styles.stepText}>–</Text>
+            </TouchableOpacity>
 
-            {/* Optional: choose a tax id (only sent when >0) */}
-            {/* If you have a Tax list, swap this out for your dropdown */}
-            {/* <Text style={styles.hint}>Tax is optional. Leave unset if none.</Text> */}
+            <CustomInput
+              placeholder="0"
+              keyboardType="numeric"
+              value={String(form.Quantity)}
+              onChangeText={(t) =>
+                handleChange("Quantity", t ? Math.max(0, parseInt(t.replace(/[^0-9]/g, "")) || 0) : 0)
+              }
+              style={[styles.input, { flex: 1 }]}
+            // editable={!disabled}
+            />
+            <TouchableOpacity onPress={incQty} style={styles.stepBtn} disabled={disabled}>
+              <Text style={styles.stepText}>+</Text>
+            </TouchableOpacity>
           </View>
+          {errors.Quantity ? <Text style={styles.errorText}>{errors.Quantity}</Text> : null}
+          <View style={{ height: 8 }} />
+          {/* Description */}
+          <View style={{ height: 8 }} />
+          <Text style={styles.sectionTitle}>Description</Text>
+          <CustomInput
+            placeholder="Notes, flavor, size…"
+            value={form.Description}
+            onChangeText={(t) => handleChange("Description", t)}
+            multiline
+            style={styles.input}
+          // editable={!disabled}
+          />
+          <View style={{ height: 18 }} />
+
+          <View style={styles.checkboxRow}>
+            <Checkbox
+              value={form.isActive}
+              onValueChange={(val) => handleChange("isActive", val)}
+              style={styles.checkbox}
+              disabled={disabled}
+            />
+
+            <Text
+              style={[
+                styles.statusText,
+                { color: form.isActive ? "#10b981" : "#64748b" },
+              ]}
+            >
+              {form.isActive ? "Marked As ACTIVE" : "Mark As ACTIVE"}
+            </Text>
+          </View>
+          <View style={{ height: 18 }} />
+
 
           {/* Actions */}
           <View style={styles.footerRow}>
@@ -394,7 +365,7 @@ export default function AddProductFormScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={{ height: 24 }} />
+          <View style={{ height: 48 }} />
         </View>
       </ScrollContainer>
     </KeyboardAvoidingView>

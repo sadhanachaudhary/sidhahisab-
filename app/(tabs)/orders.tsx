@@ -286,7 +286,7 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
       const tenantId = tenant?.TenantID;
 
       // 1) Try server HTML
-      const res = await orderService.invoiceHtml( tenantId,order.OrderId);
+      const res = await orderService.invoiceHtml(tenantId, order.OrderId);
       const serverHtml: string = typeof res?.data === "string" ? res.data : String(res?.data ?? "");
 
       const htmlDoc = wrapHtmlIfNeeded(serverHtml);
@@ -350,101 +350,101 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
     const itemCount = orderItems?.length ? orderItems.length : undefined;
 
     return (
-      <View style={styles.card}>
-        {/* Row 1: left info + right chips */}
-        <View style={styles.rowTop}>
-          <View style={{ flex: 1 }}>
-            <RnText style={styles.orderNumber} numberOfLines={1}>
-              {item.OrderNumber || `ORD-${item.OrderId}`}
-            </RnText>
-            <RnText style={styles.subLine} numberOfLines={1}>
-              {item.CustomerName || `#${item.CustomerId || "-"}`} · {formatDate(item.OrderDate)}
-            </RnText>
-          </View>
-          <View style={styles.chipsWrap}>
+      <TouchableOpacity
+        onPress={() =>
+          router.push({
+            pathname: "/orders/CreateOrderFormScreen",
+            params: { mode: "edit", orderId: String(item.OrderId) },
+          })
+        }
+      >
 
-            <View style={[styles.chip, { backgroundColor: pChip.bg }]}>
-              <RnText style={[styles.chipText, { color: pChip.fg }]}>{pChip.text}</RnText>
-            </View>
-          </View>
-        </View>
 
-        {/* Row 2: meta */}
-        <View style={styles.metaRow}>
-          <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
-            <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
-          </View>
-          {!!item.TokenNo && (
-            <View style={styles.metaItem}>
-              <MaterialIcons name="confirmation-number" size={14} color="#64748b" />
-              <RnText style={styles.metaText} numberOfLines={1}>
-                Token: {item.TokenNo}
+
+
+        <View style={styles.card}>
+          {/* Row 1: left info + right chips */}
+          <View style={styles.rowTop}>
+            <View style={{ flex: 1 }}>
+              <RnText style={styles.orderNumber} numberOfLines={1}>
+                {item.OrderNumber || `ORD-${item.OrderId}`}
+              </RnText>
+              <RnText style={styles.subLine} numberOfLines={1}>
+                {item.CustomerName || `#${item.CustomerId || "-"}`} · {formatDate(item.OrderDate)}
               </RnText>
             </View>
-          )}
-          <View style={styles.metaItem}>
-            {/* <MaterialIcons name="attach-money" size={14} color="#64748b" /> */}
-            <RnText style={[styles.metaText, { fontWeight: "700" }]}>
-              {money(item.GrandTotal ?? item.TotalAmount)}
-            </RnText>
-          </View>
-          {itemCount != null && (
-            <View style={styles.metaItem}>
-              <MaterialIcons name="inventory-2" size={14} color="#64748b" />
-              <RnText style={styles.metaText}>{itemCount} item{itemCount === 1 ? "" : "s"}</RnText>
+            <View style={styles.chipsWrap}>
+
+              <View style={[styles.chip, { backgroundColor: pChip.bg }]}>
+                <RnText style={[styles.chipText, { color: pChip.fg }]}>{pChip.text}</RnText>
+              </View>
             </View>
-          )}
-        </View>
-
-        {/* Row 3: actions */}
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => router.push(`/orders/${item.OrderId}`)}
-          >
-            <MaterialIcons name="visibility" size={18} color="#333" />
-            <RnText style={styles.actionText}>View Invoice</RnText>
-          </TouchableOpacity>
-
-
-
-          <TouchableOpacity style={styles.actionBtn} onPress={() => handlePrintInvoice(item)}>
-            <MaterialIcons name="print" size={18} color="#333" />
-            <RnText style={styles.actionText}>Print Invoice</RnText>
-          </TouchableOpacity>
-
-          {/* NEW: Edit */}
-          {/* <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[styles.chip, { backgroundColor: sChip.bg }]}
-              onPress={() =>
-                router.push({
-                  pathname: "/orders/CreateOrderFormScreen",
-                  params: { mode: "edit", orderId: String(item.OrderId) },
-                })
-              }
-            >
-              {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
-          {/* <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Edit</RnText> */}
-          {/* </TouchableOpacity>  */}
-
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[styles.chip, { backgroundColor: sChip.bg }]}
-              onPress={() => handlePrintInvoice(item)}
-            >
-              {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
-              <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Share</RnText>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
-              {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
-              <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
-            </TouchableOpacity>
           </View>
-        </View>
 
-      </View>
+          {/* Row 2: meta */}
+          <View style={styles.metaRow}>
+            <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
+              <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
+            </View>
+            {!!item.TokenNo && (
+              <View style={styles.metaItem}>
+                <MaterialIcons name="confirmation-number" size={14} color="#64748b" />
+                <RnText style={styles.metaText} numberOfLines={1}>
+                  Token: {item.TokenNo}
+                </RnText>
+              </View>
+            )}
+            <View style={styles.metaItem}>
+              {/* <MaterialIcons name="attach-money" size={14} color="#64748b" /> */}
+              <RnText style={[styles.metaText, { fontWeight: "700" }]}>
+                {money(item.GrandTotal ?? item.TotalAmount)}
+              </RnText>
+            </View>
+            {itemCount != null && (
+              <View style={styles.metaItem}>
+                <MaterialIcons name="inventory-2" size={14} color="#64748b" />
+                <RnText style={styles.metaText}>{itemCount} item{itemCount === 1 ? "" : "s"}</RnText>
+              </View>
+            )}
+          </View>
+
+          {/* Row 3: actions */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => router.push(`/orders/${item.OrderId}`)}
+            >
+              <MaterialIcons name="visibility" size={18} color="#333" />
+              <RnText style={styles.actionText}>View Invoice</RnText>
+            </TouchableOpacity>
+
+
+
+            <TouchableOpacity style={styles.actionBtn} onPress={() => handlePrintInvoice(item)}>
+              <MaterialIcons name="print" size={18} color="#333" />
+              <RnText style={styles.actionText}>Print Invoice</RnText>
+            </TouchableOpacity>
+
+            {/* NEW: Edit */}
+
+            <View style={styles.chipsWrap}>
+              <TouchableOpacity
+                style={[styles.chip, { backgroundColor: sChip.bg }]}
+                onPress={() => handlePrintInvoice(item)}
+              >
+                {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
+                <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Share</RnText>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
+                {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
+                <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+        </View>
+      </TouchableOpacity>
     );
   };
 
@@ -470,8 +470,6 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
 
         </View>
       </View>
-
-      {/* List */}
       {loading ? (
         <View style={{ paddingTop: 20 }}>
           <ActivityIndicator />

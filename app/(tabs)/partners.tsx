@@ -2,7 +2,7 @@ import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
 import { getSelectedTenant } from '@/services/TenantService';
-import { Entypo, MaterialIcons } from '@expo/vector-icons';
+import { Entypo, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Linking,
   Modal,
   Pressable,
   StyleSheet,
@@ -17,8 +18,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
 type APICustomer = {
+  TotalDebit: number | null | undefined;
+  TotalCredit: number | null | undefined;
+  CreatedDate: string | null | undefined;
+  GST: any;
+  CurrentBalance: number;
   CustomerId: number;
   CustomerName: string | null;
   Email?: string | null;
@@ -144,77 +149,150 @@ export default function Partners() {
     ]);
   };
 
-  const renderItem = ({ item }: { item: APICustomer }) => (
-    <TouchableOpacity
-      style={styles.card}
-      activeOpacity={0.9}
-      onPress={() =>
-        router.push({
-          pathname: '/partners/customerDetails',
-          params: { id: String(item.CustomerId) },
-        })
-      }
-    >
-      {/* Avatar */}
-      <View
-        style={[
-          styles.avatar,
-          { backgroundColor: Colors.light.primary, opacity: item.IsActive === false ? 0.5 : 1 },
-        ]}
+
+  const fmtPhone = (p?: string | null) => (p?.trim() ? p : "0000000000");
+  const fmtEmail = (e?: string | null) => (e?.trim() ? e : "no@gmail.com");
+  const fmtDate = (iso?: string | null) => {
+    if (!iso) return "00:00:00";
+    const d = new Date(iso);
+    return isNaN(d.getTime())
+      ? iso
+      : `${d.toLocaleDateString()} · ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  };
+  const money = (n?: number | null) => (Number.isFinite(Number(n)) ? `₹${Number(n).toFixed(2)}` : "₹0.00");
+
+  const renderItem = ({ item }: { item: APICustomer }) => {
+    const initial = (item.CustomerName ?? "U").trim().charAt(0).toUpperCase();
+    const inactive = item.IsActive === false;
+    const balance = Number(item.CurrentBalance ?? 0);
+    const balanceColor = balance > 0 ? "#16a34a" : balance < 0 ? "#dc2626" : "#475569"; // +green / -red / 0 slate
+
+    return (
+      <TouchableOpacity
+        style={[styles.card, inactive && { opacity: 0.7 }]}
+        activeOpacity={0.9}
+        onPress={() =>
+          router.push({
+            pathname: "/partners/customerDetails",
+            params: { id: String(item.CustomerId) },
+          })
+        }
       >
-        <RnText style={styles.avatarText}>
-          {(item.CustomerName ?? 'U').trim().charAt(0).toUpperCase()}
-        </RnText>
-      </View>
-
-      {/* Info */}
-      <View style={styles.infoCol}>
-        <RnText style={styles.customerName} numberOfLines={1}>
-          {item.CustomerName ?? '—'}
-        </RnText>
-
-        <View style={styles.metaRow}>
-          <RnText style={styles.metaText} numberOfLines={1}>
-            {item.Phone || '—'}
-          </RnText>
-          <RnText style={[styles.metaText, styles.dot]}>•</RnText>
-          <RnText style={styles.metaText} numberOfLines={1}>
-            {item.Email || '—'}
-          </RnText>
+        {/* Left: Avatar */}
+        <View style={[styles.avatar, { backgroundColor: Colors.light.primary }]}>
+          <RnText style={styles.avatarText}>{initial}</RnText>
         </View>
 
-        {!!item.CustomerType && (
-          <View style={styles.badge}>
-            <RnText style={styles.badgeText}>{item.CustomerType}</RnText>
+        {/* Middle: Info */}
+        <View style={styles.infoCol}>
+          {/* Name + Type/Active badge row */}
+          <View style={styles.nameRow}>
+            <RnText style={styles.customerName} numberOfLines={1} >
+              {item.CustomerName ?? "No  Name"}
+            </RnText>
           </View>
-        )}
-      </View>
 
-      {/* Actions */}
-      <View style={styles.actionContainer}>
-        <TouchableOpacity
-          onPress={() =>
-            router.push({
-              pathname: '/partners/AddCustomerFormScreen',
-              params: { id: String(item.CustomerId) },
-            })
-          }
-          style={styles.actionBtn}
-          activeOpacity={0.8}
-        >
-          <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
-        </TouchableOpacity>
+          {/* Phone · Email */}
+          <View style={styles.metaRow}>
+            <Ionicons name="call-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+            <RnText style={styles.metaText} numberOfLines={1}>{fmtPhone(item.Phone)}</RnText>
 
-        <TouchableOpacity
-          onPress={() => handleDelete(item.CustomerId)}
-          style={[styles.actionBtn, { marginLeft: 8 }]}
-          activeOpacity={0.8}
-        >
-          <MaterialIcons name="delete" size={18} color="#d9534f" />
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
+            {/* <RnText style={styles.dot}>•</RnText>
+
+            <Ionicons name="mail-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+            <RnText style={styles.metaText} numberOfLines={1}>{fmtEmail(item.Email)}</RnText> */}
+          </View>
+
+
+
+          {/* Created date + GST (if present) */}
+          <View style={styles.metaRow}>
+            <Ionicons name="calendar-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+            <RnText style={styles.metaText} numberOfLines={1}>{fmtDate(item.CreatedDate)}</RnText>
+
+            {!!item.GST && (
+              <>
+                <RnText style={styles.dot}>•</RnText>
+                <MaterialCommunityIcons name="calendar-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                <RnText style={styles.metaText} numberOfLines={1}>GST: {item.GST}</RnText>
+              </>
+            )}
+          </View>
+          {/* Address (single line) */}
+          {!!item.Address && (
+            <View style={styles.metaRow}>
+              <Ionicons name="location-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+              <RnText style={styles.metaText} numberOfLines={1}>{item.Address}</RnText>
+            </View>
+          )}
+
+          {/* Chips: Credit / Debit / Balance */}
+          <View style={styles.chipsRow}>
+            <View style={styles.chip}>
+              <RnText style={styles.chipLabel}>Credit</RnText>
+              <RnText style={styles.chipValue}>{money(item.TotalCredit)}</RnText>
+            </View>
+            <View style={styles.chip}>
+              <RnText style={styles.chipLabel}>Debit</RnText>
+              <RnText style={styles.chipValue}>{money(item.TotalDebit)}</RnText>
+            </View>
+            <View style={[styles.chip]}>
+              <RnText style={[styles.chipLabel, { color: balanceColor }]}>Balance</RnText>
+              <RnText style={[styles.chipValue, { color: balanceColor }]}>{money(balance)}</RnText>
+            </View>
+            <View
+              style={[styles.chip,{ backgroundColor: inactive ? "#FEE2E2" : "#ECFDF5", borderColor: inactive ? "#FCA5A5" : "#A7F3D0" }]}
+
+            >
+              <RnText style={[styles.badgeText, { color: inactive ? "#b91c1c" : "#065f46" }]}>
+                {inactive ? "Inactive" : "Active"}
+              </RnText>
+            </View>
+          </View>
+        </View>
+
+        {/* Right: actions */}
+        <View style={styles.actionContainer}>
+          {/* Quick actions (call / sms) */}
+          {/* <View style={{ flexDirection: "row", marginBottom: 6 }}>
+          <TouchableOpacity
+            onPress={() => item.Phone && Linking.openURL(`tel:${item.Phone}`)}
+            style={styles.roundIconBtn}
+          >
+            <Ionicons name="call" size={16} color="#10b981" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => item.Phone && Linking.openURL(`sms:${item.Phone}`)}
+            style={[styles.roundIconBtn, { marginLeft: 6 }]}
+          >
+            <Ionicons name="chatbubble-ellipses" size={16} color="#3b82f6" />
+          </TouchableOpacity>
+        </View> */}
+
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: "/partners/AddCustomerFormScreen",
+                params: { id: String(item.CustomerId) },
+              })
+            }
+            style={styles.actionBtn}
+            activeOpacity={0.8}
+          >
+            <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleDelete(item.CustomerId)}
+            style={[styles.actionBtn, { marginTop: 8 }]}
+            activeOpacity={0.8}
+          >
+            <MaterialIcons name="delete" size={18} color="#d9534f" />
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
@@ -341,52 +419,9 @@ const styles = StyleSheet.create({
   },
   searchBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 
-  // Card
-  card: {
-    width: '100%',
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#eee',
-    padding: 12,
-    marginBottom: 12,
-    alignItems: 'flex-start',
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  avatarText: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  infoCol: { flex: 1, gap: 4 },
-  customerName: { fontSize: 16, fontWeight: '800', color: '#111827' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  metaText: { fontSize: 12, color: '#475569', maxWidth: '48%' },
-  dot: { color: '#cbd5e1' },
 
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#eef2ff',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginTop: 2,
-    borderWidth: 1,
-    borderColor: '#e0e7ff',
-  },
-  badgeText: { color: Colors.light.primary, fontSize: 11, fontWeight: '700' },
 
-  actionContainer: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
-  actionBtn: { padding: 6, borderRadius: 8, backgroundColor: '#f3f4f6' },
+
 
   // Floating +
   floatingButton: {
@@ -451,4 +486,73 @@ const styles = StyleSheet.create({
   },
   pageBtnDisabled: { opacity: 0.5 },
   pageBtnText: { fontWeight: '700', color: '#0f172a' },
+  card: {
+    flexDirection: "row",
+    padding: 12,
+    marginHorizontal: 12,
+    marginVertical: 6,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    alignItems: "flex-start",
+  },
+  avatar: {
+    width: 44, height: 44, borderRadius: 22,
+    alignItems: "center", justifyContent: "center",
+    marginRight: 12,
+  },
+  avatarText: { color: "#fff", fontWeight: "800", fontSize: 18 },
+
+  infoCol: { flex: 1 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  customerName: { fontWeight: "800", color: "#111827", fontSize: 16, maxWidth: "80%"},
+
+  badge: {
+    paddingHorizontal: 16, paddingVertical: 0,
+    borderRadius: 999, borderWidth: 1,
+  },
+  badgeText: { fontSize: 11, fontWeight: "700" },
+
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+    flexWrap: "nowrap",
+  },
+  metaText: { fontSize: 12, color: "#64748b", maxWidth: "88%" },
+  dot: { marginHorizontal: 8, color: "#94a3b8" },
+
+  chipsRow: { flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    backgroundColor: "#f8fafc",
+  },
+  chipLabel: { fontSize: 11, color: "#475569", fontWeight: "700" },
+  chipValue: { fontSize: 12, color: "#0f172a", fontWeight: "700" },
+
+  actionContainer: {
+    marginLeft: 10,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  actionBtn: {
+    paddingVertical: 6, paddingHorizontal: 10,
+    borderRadius: 8, backgroundColor: "#F8FAFC",
+    borderWidth: 1, borderColor: "#E5E7EB",
+    alignItems: "center", justifyContent: "center",
+  },
+  roundIconBtn: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1, borderColor: "#E5E7EB",
+    alignItems: "center", justifyContent: "center",
+  },
 });

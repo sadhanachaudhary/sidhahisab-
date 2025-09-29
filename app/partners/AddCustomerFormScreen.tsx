@@ -144,7 +144,7 @@ export default function AddCustomerFormScreen() {
         await inventoryService.createCustomer(formData, tenantId.TenantID);
         Alert.alert('Success', 'Customer created successfully!');
       }
-      // @ts-ignore
+      //@ts-ignore
       navigation.goBack();
     } catch (error: any) {
       console.error('Error saving customer:', error?.response?.data || error?.message);
@@ -181,124 +181,110 @@ export default function AddCustomerFormScreen() {
         )}
 
         <View style={styles.container}>
-          {/* Header pill */}
-          <View style={styles.headerRow}>
-            <Text style={styles.h1}>{id ? 'Edit Customer' : 'Add New Customer'}</Text>
-            <View style={[styles.statusPill, { backgroundColor: isActive ? '#e8f7ef' : '#f3f4f6' }]}>
-              <Text style={[styles.statusText, { color: isActive ? '#0ea5e9' : '#64748b' }]}>
-                {isActive ? 'ACTIVE' : 'INACTIVE'}
-              </Text>
-            </View>
-          </View>
+
 
           {/* Identity */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Identity</Text>
-            <Field
-              label="Customer Name"
-              value={customerName}
-              onChangeText={setCustomerName}
-              error={errors.customerName}
-              placeholder="e.g. John Traders"
-              disabled={disabled}
-            />
-            <Field
-              label="Email"
-              value={email}
-              onChangeText={setEmail}
-              error={errors.email}
-              placeholder="name@email.com"
-              keyboardType="email-address"
-              disabled={disabled}
-            />
-            <Field
-              label="Phone"
-              value={phone}
-              onChangeText={setPhone}
-              error={errors.phone}
-              placeholder="+91 98765 43210"
-              keyboardType="phone-pad"
-              disabled={disabled}
-            />
-            <Field
-              label="GST"
-              value={gst}
-              onChangeText={setGst}
-              placeholder="Optional"
-              disabled={disabled}
-            />
-          </View>
+          <Field
+            label="Customer Name"
+            value={customerName}
+            onChangeText={setCustomerName}
+            error={errors.customerName}
+            placeholder="e.g. John Traders"
+            disabled={disabled}
+          />
+          <Field
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            error={errors.email}
+            placeholder="name@email.com"
+            keyboardType="email-address"
+            disabled={disabled}
+          />
+          <Field
+            label="Phone"
+            value={phone}
+            onChangeText={setPhone}
+            error={errors.phone}
+            placeholder="+91 98765 43210"
+            keyboardType="phone-pad"
+            disabled={disabled}
+          />
+          <Field
+            label="GST"
+            value={gst}
+            onChangeText={setGst}
+            placeholder="Optional"
+            disabled={disabled}
+          />
 
           {/* Addresses */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Addresses</Text>
+          <Field
+            label="Address"
+            value={address}
+            onChangeText={(t) => {
+              setAddress(t);
+              if (sameAsAddress) setBillingAddress(t);
+            }}
+            error={errors.address}
+            placeholder="Street, City, State, ZIP"
+            multiline
+            disabled={disabled}
+          />
 
-            <Field
-              label="Address"
-              value={address}
-              onChangeText={(t) => {
-                setAddress(t);
-                if (sameAsAddress) setBillingAddress(t);
-              }}
-              error={errors.address}
-              placeholder="Street, City, State, ZIP"
-              multiline
-              disabled={disabled}
-            />
-
-            <View style={styles.rowBetween}>
-              <View style={styles.checkboxRow}>
-                <Checkbox
-                  value={sameAsAddress}
-                  onValueChange={(val) => {
-                    setSameAsAddress(val);
-                    if (val) setBillingAddress(address);
-                  }}
-                  style={styles.checkbox}
-                  disabled={disabled}
-                />
-                <Text>Billing same as Address</Text>
-              </View>
+          <View style={styles.rowBetween}>
+            <View style={styles.checkboxRow}>
+              <Checkbox
+                value={sameAsAddress}
+                onValueChange={(val) => {
+                  setSameAsAddress(val);
+                  if (val) setBillingAddress(address);
+                }}
+                style={styles.checkbox}
+                disabled={disabled}
+              />
+              <Text>Billing same as Address</Text>
             </View>
-
-            <Field
-              label="Billing Address"
-              value={billingAddress}
-              onChangeText={(t) => {
-                setBillingAddress(t);
-                if (sameAsBilling) setShippingAddress(t);
-              }}
-              error={errors.billingAddress}
-              placeholder="Billing address"
-              multiline
-              editable={!sameAsAddress && !disabled}
-            />
-
-            <View style={styles.rowBetween}>
-              <View style={styles.checkboxRow}>
-                <Checkbox
-                  value={sameAsBilling}
-                  onValueChange={(val) => {
-                    setSameAsBilling(val);
-                    if (val) setShippingAddress(billingAddress);
-                  }}
-                  style={styles.checkbox}
-                  disabled={disabled}
-                />
-                <Text>Shipping same as Billing</Text>
-              </View>
-            </View>
-
-            <Field
-              label="Shipping Address"
-              value={shippingAddress}
-              onChangeText={setShippingAddress}
-              error={errors.shippingAddress}
-              placeholder="Shipping address"
-              multiline
-              editable={!sameAsBilling && !disabled}
-            />
           </View>
+
+          <Field
+            label="Billing Address"
+            value={billingAddress}
+            onChangeText={(t) => {
+              setBillingAddress(t);
+              if (sameAsBilling) setShippingAddress(t);
+            }}
+            error={errors.billingAddress}
+            placeholder="Billing address"
+            multiline
+            editable={!sameAsAddress && !disabled}
+          />
+
+          <View style={styles.rowBetween}>
+            <View style={styles.checkboxRow}>
+              <Checkbox
+                value={sameAsBilling}
+                onValueChange={(val) => {
+                  setSameAsBilling(val);
+                  if (val) setShippingAddress(billingAddress);
+                }}
+                style={styles.checkbox}
+                disabled={disabled}
+              />
+              <Text>Shipping same as Billing</Text>
+            </View>
+          </View>
+
+          <Field
+            label="Shipping Address"
+            value={shippingAddress}
+            onChangeText={setShippingAddress}
+            error={errors.shippingAddress}
+            placeholder="Shipping address"
+            multiline
+            editable={!sameAsBilling && !disabled}
+          />
+          {/* </View> */}
 
           {/* Status */}
           <View style={styles.card}>
@@ -310,8 +296,11 @@ export default function AddCustomerFormScreen() {
                 style={styles.checkbox}
                 disabled={disabled}
               />
-              <Text>Mark as Active</Text>
+              <Text style={[styles.statusText, { color: isActive ? '#0ea5e9' : '#64748b' }]}>
+                {isActive ? 'Marked As ACTIVE' : 'Mark As Active'}
+              </Text>
             </View>
+
           </View>
 
           {/* Footer buttons */}

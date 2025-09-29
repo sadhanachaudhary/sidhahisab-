@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.difmo.sidhahisab",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "versionCode": 1,
@@ -41,11 +45,11 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {
-      },
+      "router": {},
       "eas": {
-        "projectId": "38118e5f-a4ee-4c14-81ac-e21577894471"
+        "projectId": "98593d55-a515-474f-9362-22b6d3d9fce4"
       }
-    }
+    },
+    "owner": "ama2025n"
   }
 }
