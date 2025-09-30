@@ -159,7 +159,7 @@ export default function Orders() {
         "additionalWhere": "",
         "searchParams": "[]",
         "tableName": "",
-        "sortBy": "DESC",
+        "sortBy": "ASC",
         "qID": 0
       }
       const res = await orderService.getOrdersInfo(sss, tenantId.TenantID);

@@ -151,6 +151,18 @@ type OrderRow = {
 };
 
 
+// put this near the top, after the OrderStatus type
+const mapApiStatusToUi = (s?: string): OrderStatus => {
+  const v = (s || '').toLowerCase();
+  if (v === 'quotation') return 'Quotation';
+  if (v === 'customer confirmed') return 'Customer Confirmed';
+  if (v === 'confirmed') return 'Confirmed';
+  if (v === 'dispatched' || v === 'dispatch' || v === 'confirm & dispatch' || v === 'confirm and dispatch') {
+    return 'Confirm & Dispatch';
+  }
+  return 'Draft';
+};
+
 /** ---------- Normalizers to tolerate API shape differences ---------- */
 const pick = <T = any>(o: any, keys: string[], fallback?: T): T =>
   keys.reduce<any>((acc, k) => (acc !== undefined ? acc : o?.[k]), undefined) ?? (fallback as any);
@@ -500,65 +512,86 @@ export default function CreateOrderFormScreen() {
     return unitsList.find(u => u.unitID === id)?.unitName ?? "";
   };
 
-  /** ---------- Prefill in edit (robust to API variations) ---------- */
-  useEffect(() => {
-    if (!isEdit || !editOrderId) return;
-    (async () => {
-      try {
-        setInitializing(true);
-        const tenant = await getSelectedTenant();
-        const tenantId = tenant?.TenantID;
+/** ---------- Prefill in edit (robust to API variations) ---------- */
+useEffect(() => {
+  if (!isEdit || !editOrderId) return;
 
-        const res = await orderService.getOrderDetails(tenantId, editOrderId);
-        const data = (res?.data ?? {}) as APIOrder & Record<string, any>;
+  (async () => {
+    try {
+      setInitializing(true);
+      const tenant = await getSelectedTenant();
+      const tenantId = tenant?.TenantID;
 
-        // 1) Status (handle Status | status | fallback)
-        const apiStatus = pick<string>(data, ["Status", "status"], "Draft");
-        setStatus(
-          ACTIONS.some((a) => a.value === apiStatus) ? (apiStatus as OrderStatus) : "Draft"
-        );
+      const res = await orderService.getOrderDetails(tenantId, editOrderId);
+      const data: any = res?.data ?? {};
 
-        // 2) Core fields
-        setCustomer(pick<number | null>(data, ["CustomerId", "customerId"], null));
+      // Status
+      const apiStatus = data.status ?? data.Status ?? 'Draft';
+      setStatus(mapApiStatusToUi(apiStatus));
 
-        const odt = pick<string>(data, ["OrderDate", "orderDate"]);
-        setOrderDate(odt ? new Date(odt) : new Date());
+      // Customer (ID + visible name in input)
+      const cid = data.customerId ?? data.CustomerId ?? null;
+      setCustomer(cid);
+      setCustomerQuery(data.customerName ?? data.CustomerName ?? '');
 
-        setRemark(pick<string>(data, ["Remarks", "remarks"], "") ?? "");
-        setTerms(pick<string>(data, ["TermsAndCondition", "termsAndCondition"], "") ?? "");
-        setTopLevelDescription(pick<string>(data, ["description"], "") ?? "");
+      // Dates
+      const odt = data.orderDate ?? data.OrderDate;
+      setOrderDate(odt ? new Date(odt) : new Date());
 
-        // Addresses (only overwrite if API has them)
-        const apiBilling = pick<string | null>(data, ["BillingAddress", "billingAddress"], null);
-        const apiShipping = pick<string | null>(data, ["ShippingAddress", "shippingAddress"], null);
-        if (apiBilling != null) setBillingAddress(apiBilling);
-        if (apiShipping != null) setShippingAddress(apiShipping);
+      // Notes
+      setRemark(data.remarks ?? data.Remarks ?? '');
+      setTerms(data.termsAndCondition ?? data.TermsAndCondition ?? '');
+      setTopLevelDescription(data.description ?? data.Description ?? '');
 
-        // 3) Custom labels from Customfields | customfields (array or string)
-        const labelsArr = parseMaybeArray<any>(data, ["Customfields", "customfields"]);
-        const withIds = (labelsArr || []).map((x: any, i: number) => ({
-          id: i + 1,
-          label: pick<string>(x, ["label", "fieldName"], "") ?? "",
-          value: pick<string>(x, ["value"], "") ?? "",
-          amount: 0,
-        }));
-        setCustomLabels(withIds);
-
-        // 4) Order details from orderDetails | OrderDetails (array | string)
-        const detailsArr =
-          (Array.isArray((data as any).orderDetails) && (data as any).orderDetails) ||
-          parseMaybeArray<OrderDetailAPIItem>(data, ["OrderDetails", "orderDetails"]);
-
-        const rows: OrderRow[] = (detailsArr || []).map(normalizeOrderRow);
-        setOrderProducts(rows);
-      } catch (e) {
-        console.error("getOrderDetails error", e);
-        Alert.alert("Error", "Failed to load order details.");
-      } finally {
-        setInitializing(false);
+      // Addresses (only set if supplied)
+      if ('billingAddress' in data || 'BillingAddress' in data) {
+        setBillingAddress(data.billingAddress ?? data.BillingAddress ?? '');
       }
-    })();
-  }, [isEdit, editOrderId]);
+      if ('shippingAddress' in data || 'ShippingAddress' in data) {
+        setShippingAddress(data.shippingAddress ?? data.ShippingAddress ?? '');
+      }
+
+      // Custom labels (array or stringified)
+      const rawLabels =
+        Array.isArray(data.customfields) ? data.customfields :
+        Array.isArray(data.Customfields) ? data.Customfields :
+        typeof data.customfields === 'string' ? (() => { try { return JSON.parse(data.customfields); } catch { return []; } })() :
+        typeof data.Customfields === 'string' ? (() => { try { return JSON.parse(data.Customfields); } catch { return []; } })() :
+        [];
+
+      const withIds = (rawLabels || []).map((x: any, i: number) => ({
+        id: i + 1,
+        label: x?.label ?? x?.fieldName ?? '',
+        value: x?.value ?? '',
+        amount: 0,
+      }));
+      setCustomLabels(withIds);
+
+      // Order lines
+      const details: any[] =
+        (Array.isArray(data.orderDetails) && data.orderDetails) ||
+        (typeof data.OrderDetails === 'string'
+          ? (() => { try { return JSON.parse(data.OrderDetails); } catch { return []; } })()
+          : Array.isArray(data.OrderDetails) ? data.OrderDetails : []);
+
+      // Normalize each row (prefer product.name when present)
+      const rows: OrderRow[] = (details || []).map((d) =>
+        normalizeOrderRow({
+          ...d,
+          // help name resolution for normalizeOrderRow
+          name: d?.product?.name ?? d?.Productname ?? d?.name,
+        })
+      );
+      setOrderProducts(rows);
+    } catch (e) {
+      console.error('getOrderDetails error', e);
+      Alert.alert('Error', 'Failed to load order details.');
+    } finally {
+      setInitializing(false);
+    }
+  })();
+}, [isEdit, editOrderId]);
+
 
   /** ---------- Product add / update / remove ---------- */
   const addProductToOrder = (selected: Product) => {
