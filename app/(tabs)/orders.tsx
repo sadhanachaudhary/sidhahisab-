@@ -286,7 +286,7 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
       const tenantId = tenant?.TenantID;
 
       // 1) Try server HTML
-      const res = await orderService.invoiceHtml(tenantId, order.OrderId);
+      const res = await orderService.iinvoiceHtml(tenantId, order.OrderId);
       const serverHtml: string = typeof res?.data === "string" ? res.data : String(res?.data ?? "");
 
       const htmlDoc = wrapHtmlIfNeeded(serverHtml);
