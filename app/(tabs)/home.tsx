@@ -14,7 +14,7 @@ import { LineChart, PieChart } from "react-native-chart-kit";
 
 const featureActions = [
   { title: 'New Sales Order', icon: 'add-shopping-cart' },
-  { title: 'New Purchase Order', icon: 'receipt' },
+  { title: 'Add Customer', icon: 'receipt' },
   { title: 'Add Product', icon: 'add-box' },
 ];
 
@@ -215,8 +215,8 @@ export default function Home() {
                     setModalVisible(false);
                     if (action.title === 'New Sales Order') {
                       router.push('/orders/CreateOrderFormScreen');
-                    } else if (action.title === 'New Purchase Order') {
-                      router.push('/orders/NewPurchageOrderFormScreen');
+                    } else if (action.title === 'Add Customer') {
+                         router.push('/partners/AddCustomerFormScreen');
                     } else if (action.title === 'Add Product') {
                       router.push('/products/AddProductFormScreen');
                     }

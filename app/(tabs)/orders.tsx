@@ -120,13 +120,9 @@ const paymentChip = (s?: string | null) => {
   return { bg: "#fff7ed", fg: "#f59e0b", text: label }; // Pending / others
 };
 
-/* =========================
-   Component
-========================= */
 export default function Orders() {
   const router = useRouter();
 
-  const [modalVisible, setModalVisible] = useState(false);
   const [orders, setOrders] = useState<APIOrder[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -451,7 +447,9 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
       {/* Floating + */}
-      <TouchableOpacity style={styles.floatingButton} onPress={() => setModalVisible(true)}>
+      <TouchableOpacity style={styles.floatingButton} onPress={() => {
+        router.push("/orders/CreateOrderFormScreen");
+      }}>
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
@@ -513,53 +511,10 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
         </>
       )}
 
-      {/* Create modal */}
-      <Modal visible={modalVisible} animationType="fade" transparent>
-        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            <TouchableOpacity
-              style={styles.modalItem}
-              onPress={() => {
-                setModalVisible(false);
-                router.push("/orders/CreateOrderFormScreen");
-              }}
-            >
-              <MaterialIcons name="add-shopping-cart" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-              <RnText>Create New Order</RnText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.modalItem}
-              onPress={() => {
-                setModalVisible(false);
-                router.push("/orders/NewPurchageOrderFormScreen");
-              }}
-            >
-              <MaterialIcons name="receipt" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-              <RnText>New Purchase Order</RnText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.modalItem}
-              onPress={() => {
-                setModalVisible(false);
-                router.push("/products/AddProductFormScreen");
-              }}
-            >
-              <MaterialIcons name="add-box" size={22} color={Colors.light.primary} style={{ marginRight: 10 }} />
-              <RnText>Add Product</RnText>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
-      </Modal>
-      {/* </ScrollContainer> */}
     </View>
   );
 }
 
-/* =========================
-   Printing
-========================= */
 function buildInvoiceHTML(o: {
   orderId: number;
   orderNumber: string;

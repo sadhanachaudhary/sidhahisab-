@@ -10,6 +10,7 @@ import {
 import tenentService from "@/services/tenentService";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
@@ -97,64 +98,70 @@ export default function Profile() {
     } catch { }
   }, [qrCode, fullUrl]);
 
+  const fetchProfileData = useCallback(async () => {
+    try {
+      setLoadingProfile(true);
+      const selected = await getSelectedTenant();
+      console.log("Selected tenant from storage:", selected);
+      const tenantRef: string =
+        selected?.TenantID ||
+        "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
+      console.log("Selected tenantRef:", tenantRef);
+      // 2) Fetch tenant details from API
+      const res = await tenentService.getTenantDetails(tenantRef);
+      const payload = res?.data;
+      console.log("Fetched tenant profile:", payload);
+      // Expected shape based on your sample
+      const t = payload?.tenant;
+      const planNameApi = payload?.planName ?? payload?.planprice?.planName ?? null;
 
+      // 3) Map fields to UI
+      setBusinessName(t?.name || "Business");
+      setBusinessUrl(t?.domain || "example.com");
 
-  useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        setLoadingProfile(true);
-        const selected = await getSelectedTenant();
-        console.log("Selected tenant from storage:", selected);
-        const tenantRef: string =
-          selected?.TenantID ||
-          "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
-        console.log("Selected tenantRef:", tenantRef);
-        // 2) Fetch tenant details from API
-        const res = await tenentService.getTenantDetails(tenantRef);
-        const payload = res?.data;
-        console.log("Fetched tenant profile:", payload);
-        // Expected shape based on your sample
-        const t = payload?.tenant;
-        const planNameApi = payload?.planName ?? payload?.planprice?.planName ?? null;
+      setLogo(fileUrl(t?.logo));
+      setQrCode(fileUrl(t?.qrPaymentcode));
+      setBanner(fileUrl(t?.businessCover));
 
-        // 3) Map fields to UI
-        setBusinessName(t?.name || "Business");
-        setBusinessUrl(t?.domain || "example.com");
+      setGstNo(t?.gstNo ?? null);
+      setAddress(
+        [
+          t?.streetNo,
+          t?.streetAddress,
+          t?.nearby,
+          t?.city,
+          t?.state,
+          t?.pinCode,
+          t?.country,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      );
 
-        setLogo(fileUrl(t?.logo));
-        setQrCode(fileUrl(t?.qrPaymentcode));
-        setBanner(fileUrl(t?.businessCover));
+      setPlanName(planNameApi);
+      setPlanExpire(Boolean(payload?.planExpire));
+      setSubscriptionStart(t?.subscriptionStartDate ?? null);
+      setSubscriptionEnd(t?.subscriptionExpiryDate ?? null);
 
-        setGstNo(t?.gstNo ?? null);
-        setAddress(
-          [
-            t?.streetNo,
-            t?.streetAddress,
-            t?.nearby,
-            t?.city,
-            t?.state,
-            t?.pinCode,
-            t?.country,
-          ]
-            .filter(Boolean)
-            .join(", ")
-        );
+      await getUserId().catch(() => { });
+    } catch (error) {
+      console.error("Failed to fetch tenant profile", error);
+    } finally {
+      setLoadingProfile(false);
+    }
 
-        setPlanName(planNameApi);
-        setPlanExpire(Boolean(payload?.planExpire));
-        setSubscriptionStart(t?.subscriptionStartDate ?? null);
-        setSubscriptionEnd(t?.subscriptionExpiryDate ?? null);
-
-        await getUserId().catch(() => { });
-      } catch (error) {
-        console.error("Failed to fetch tenant profile", error);
-      } finally {
-        setLoadingProfile(false);
-      }
-    };
-
-    fetchProfileData();
   }, []);
+
+
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchProfileData();
+    }, [fetchProfileData])
+  );
+
+
+
 
 
   return (
@@ -162,14 +169,15 @@ export default function Profile() {
       <View style={styles.container}>
         {/* <AppHeader /> */}
         {/* HERO / HEADER */}
-        <View style={{height:16}}/>
+        <View style={{ height: 16 }} />
         <View style={styles.headerRow}>
           {/* Left: Logo / User Image */}
           <View style={styles.logoWrap}>
             {logo ? (
-              <Image source={{ uri: "https://avatar.iran.liara.run/public/boy"
+              <Image source={{
+                uri: "https://avatar.iran.liara.run/public/boy"
                 //  logo
-                 }} style={styles.logoImage} />
+              }} style={styles.logoImage} />
             ) : (
               <View style={[styles.logoImage, styles.logoPlaceholder]}>
                 <Ionicons name="image" size={24} color={Colors.light.greenText} />

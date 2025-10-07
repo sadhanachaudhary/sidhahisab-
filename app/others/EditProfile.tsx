@@ -1,10 +1,12 @@
 import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
+import { forceLogout } from "@/services/logoutHelper";
 import { getSelectedTenant } from "@/services/TenantService";
 import tenentService from "@/services/tenentService";
+import { useFocusEffect } from "@react-navigation/native";
 import { useNavigation, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 
 type TenantForm = {
@@ -72,53 +74,68 @@ export default function EditProfile() {
     // Load existing tenant
     useEffect(() => {
         (async () => {
-            try {
-                setLoading(true);
-                const selected = await getSelectedTenant();
-                // ⚠️ If your storage has tenantReference instead:
-                // const id = selected?.tenantReference;
-                const id = selected?.TenantID;
-                if (!id) {
-                    Alert.alert("Missing tenant", "No tenant selected in storage.");
-                    setLoading(false);
-                    return;
-                }
-                setTenantId(String(id));
-                const res = await tenentService.getTenantDetails(String(id));
-                const t = res?.data?.tenant || {};
-                setForm({
-                    name: t.name || "",
-                    email: t.email || "",
-                    mobile: t.mobile || "",
-                    domain: t.domain || "",
 
-                    streetNo: t.streetNo || "",
-                    streetAddress: t.streetAddress || "",
-                    nearby: t.nearby || "",
-                    pinCode: t.pinCode || "",
-                    city: t.city || "",
-                    state: t.state || "",
-                    country: t.country || "",
 
-                    accountHolderName: t.accountHolderName || "",
-                    accountNumber: t.accountNumber || "",
-                    ifscCode: t.ifscCode || "",
-                    bankName: t.bankName || "",
-                    branchName: t.branchName || "",
 
-                    gstNo: t.gstNo || "",
-                });
-            } catch (e) {
-                console.error("EditProfile load error", e);
-                Alert.alert("Error", "Failed to load profile.");
-            } finally {
-                setLoading(false);
-            }
         })();
     }, []);
 
-    const setVal = (k: keyof TenantForm, v: string) => setForm((p) => ({ ...p, [k]: v }));
 
+    const fetchTenantDetails = useCallback(async () => {
+        try {
+            setLoading(true);
+            const selected = await getSelectedTenant();
+            // ⚠️ If your storage has tenantReference instead:
+            // const id = selected?.tenantReference;
+            const id = selected?.TenantID;
+            if (!id) {
+                Alert.alert("Missing tenant", "No tenant selected in storage.");
+                setLoading(false);
+                return;
+            }
+            setTenantId(String(id));
+            const res = await tenentService.getTenantDetails(String(id));
+            const t = res?.data?.tenant || {};
+            setForm({
+                name: t.name || "",
+                email: t.email || "",
+                mobile: t.mobile || "",
+                domain: t.domain || "",
+
+                streetNo: t.streetNo || "",
+                streetAddress: t.streetAddress || "",
+                nearby: t.nearby || "",
+                pinCode: t.pinCode || "",
+                city: t.city || "",
+                state: t.state || "",
+                country: t.country || "",
+
+                accountHolderName: t.accountHolderName || "",
+                accountNumber: t.accountNumber || "",
+                ifscCode: t.ifscCode || "",
+                bankName: t.bankName || "",
+                branchName: t.branchName || "",
+
+                gstNo: t.gstNo || "",
+            });
+        } catch (e) {
+            console.error("EditProfile load error", e);
+            Alert.alert("Error", "Failed to load profile.");
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+
+
+    useFocusEffect(
+        React.useCallback(() => {
+            fetchTenantDetails();
+        }, [fetchTenantDetails])
+    );
+
+
+    const setVal = (k: keyof TenantForm, v: string) => setForm((p) => ({ ...p, [k]: v }));
     const isValidEmail = useMemo(() => {
         if (!form.email) return true; // optional
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
@@ -129,6 +146,7 @@ export default function EditProfile() {
         return !saving && minOK;
     }, [form, saving, isValidEmail]);
 
+    // inside EditProfile component, replace handleSave's commented area with this:
     const handleSave = async () => {
         if (!tenantId) return;
         if (!form.name.trim()) {
@@ -147,43 +165,55 @@ export default function EditProfile() {
         try {
             setSaving(true);
 
-            // Build payload matching your backend schema.
-            // Only send fields we allow editing.
-            const payload: any = {
-                name: form.name,
+            // Map to backend field names (use the shape you posted)
+            const payload = {
+                tenantName: form.name,
+                domain: form.domain,
                 email: form.email,
                 mobile: form.mobile,
-                domain: form.domain,
 
-                streetNo: form.streetNo,
-                streetAddress: form.streetAddress,
-                nearby: form.nearby,
-                pinCode: form.pinCode,
-                city: form.city,
-                state: form.state,
-                country: form.country,
+                StreetNo: form.streetNo,
+                StreetAddress: form.streetAddress,
+                Nearby: form.nearby,
+                PinCode: form.pinCode,
+                City: form.city,
+                State: form.state,
+                Country: form.country,
 
-                accountHolderName: form.accountHolderName,
-                accountNumber: form.accountNumber,
+                AccountHolderName: form.accountHolderName,
+                AccountNumber: form.accountNumber,
                 ifscCode: form.ifscCode,
-                bankName: form.bankName,
-                branchName: form.branchName,
+                BankName: form.bankName,
+                BranchName: form.branchName,
 
-                gstNo: form.gstNo,
+                GstNo: form.gstNo,
+                TermsAndCondition: form.gstNo ? true : false, // example — set appropriately
+                // any other keys your backend accepts:
+                // orderRemarks, CMSContent, currency, etc.
             };
 
-            //   await tenentService.updateTenantDetails(tenantId, payload);
+            // Call backend
+            const res = await tenentService.updateTenantDetails(tenantId, payload);
 
-            Alert.alert("Saved", "Profile updated successfully.", [
+            // Optionally, if the backend returns updated tenant, update local storage:
+            // await saveSelectedTenant(res.data)  // implement if you have such util
+
+            Alert.alert("Saved", res.data.message, [
                 { text: "OK", onPress: () => router.back() },
             ]);
         } catch (e: any) {
             console.error("EditProfile save error:", e?.response?.data || e?.message || e);
-            Alert.alert("Error", "Could not save your changes.");
+            const msg =
+                e?.response?.data?.message ||
+                e?.response?.data?.title ||
+                e?.response?.data ||
+                "Could not save your changes.";
+            Alert.alert("Error", String(msg));
         } finally {
             setSaving(false);
         }
     };
+
 
     if (loading) {
         return (
@@ -264,18 +294,26 @@ const Card = ({ title, children }: { title: string; children: React.ReactNode })
     </View>
 );
 
-const Row = ({ children, twoCol = false }: { children: React.ReactNode; twoCol?: boolean }) => (
-    <View style={[styles.row, twoCol && { gap: 10 }]}>
-        {twoCol ? (
-            <>
-                <View style={{ flex: 1 }}>{Array.isArray(children) ? children[0] : children}</View>
-                <View style={{ flex: 1 }}>{Array.isArray(children) ? children[1] : null}</View>
-            </>
-        ) : (
-            children
-        )}
-    </View>
-);
+/* ---------- Row & Input (replace existing implementations) ---------- */
+
+const Row = ({ children, twoCol = false }: { children: React.ReactNode; twoCol?: boolean }) => {
+    const kids = React.Children.toArray(children);
+    if (twoCol) {
+        // Render exactly two columns: each child gets flex:1 and a small gap
+        const left = kids[0] ?? null;
+        const right = kids[1] ?? null;
+        return (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>{left}</View>
+                <View style={{ width: 10 }} />
+                <View style={{ flex: 1 }}>{right}</View>
+            </View>
+        );
+    }
+
+    // single column: stack children vertically and allow them to fill width
+    return <View style={{ flexDirection: "column", gap: 8 }}>{kids.map((c, i) => <View key={i}>{c}</View>)}</View>;
+};
 
 const Input = ({
     label,
@@ -292,7 +330,7 @@ const Input = ({
     placeholder?: string;
     error?: string;
 }) => (
-    <View>
+    <View style={{ width: "100%" }}>
         <RnText style={styles.label}>{label}</RnText>
         <TextInput
             value={value}
@@ -305,6 +343,7 @@ const Input = ({
         {!!error && <RnText style={styles.error}>{error}</RnText>}
     </View>
 );
+
 
 /* ---------- styles ---------- */
 
@@ -338,6 +377,8 @@ const styles = StyleSheet.create({
         color: "#111827",
         backgroundColor: "#fff",
     },
+
+
     error: { color: "#b91c1c", fontSize: 11, marginTop: 4 },
 
     saveBtn: {

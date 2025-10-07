@@ -2,7 +2,7 @@ import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import inventoryService from "@/services/inventoryService";
 import { forceLogout } from "@/services/logoutHelper";
-import { getSelectedTenant, getUserId } from "@/services/TenantService";
+import { getSelectedTenant } from "@/services/TenantService";
 import { hp, wp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -13,12 +13,10 @@ import {
   Alert,
   FlatList,
   Image,
-  Modal,
-  Pressable,
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 type APIProduct = {
@@ -51,7 +49,6 @@ export default function Products() {
     { title: "Import Products", icon: "upload" },
   ];
 
-  const [modalVisible, setModalVisible] = useState(false);
   const [search, setSearch] = useState("");
 
   const [products, setProducts] = useState<APIProduct[]>([]);
@@ -145,8 +142,7 @@ export default function Products() {
   const renderItem = ({ item }: { item: APIProduct }) => {
     const fallbackImg =
       "https://www.sidhahisab.com/assets/images/productdummy.png";
-    // If you have a CDN path for ImagePath, prepend it here
-    const img = item.ImagePath ? fallbackImg /* replace with `${CDN}/${item.ImagePath}` */ : fallbackImg;
+    const img = item.ImagePath ? fallbackImg : fallbackImg;
 
     return (
       <View style={styles.card}>
@@ -270,7 +266,9 @@ export default function Products() {
       {/* Floating Add */}
       <TouchableOpacity
         style={styles.floatingButton}
-        onPress={() => setModalVisible(true)}
+        onPress={() => {
+          router.push("/products/AddProductFormScreen");
+        }}
       >
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
@@ -289,35 +287,6 @@ export default function Products() {
           onChangeText={setSearch}
         />
       </View>
-
-      {/* Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            {featureActions.map((action, idx) => (
-              <TouchableOpacity
-                key={idx}
-                style={styles.modalItem}
-                onPress={() => {
-                  setModalVisible(false);
-                  if (action.title === "Add New Product") {
-                    router.push("/products/AddProductFormScreen");
-                  }
-                }}
-              >
-                <MaterialIcons
-                  name={action.icon as any}
-                  size={22}
-                  color={Colors.light.primary}
-                  style={{ marginRight: 10 }}
-                />
-                <RnText>{action.title}</RnText>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-
       {/* List */}
       {loading ? (
         <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
@@ -362,14 +331,12 @@ export default function Products() {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   listContainer: {
     padding: wp(3),
     paddingBottom: hp(5),
   },
 
-  // Card
   card: {
     backgroundColor: "#fff",
     borderRadius: 12,

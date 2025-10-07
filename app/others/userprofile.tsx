@@ -4,8 +4,9 @@ import { Colors } from "@/constants/Colors";
 import { getSelectedTenant } from "@/services/TenantService";
 import tenentService from "@/services/tenentService";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { useNavigation, useRouter } from "expo-router";
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -117,29 +118,39 @@ export default function UserProfile() {
   const subEnd = data?.tenant?.subscriptionExpiryDate || "";
   const expireState = data?.planExpire === true ? "Expired" : "Active";
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const selected = await getSelectedTenant();
-        // NOTE: Your earlier logs showed tenantReference usage,
-        // here the code expects selected.TenantID. Keep whichever is correct in your app.
-        const tenantRef = selected?.TenantID;
-        if (!tenantRef) {
-          setLoading(false);
-          Alert.alert("Missing tenant", "No tenant selected in storage.");
-          return;
-        }
-        const res = await tenentService.getTenantDetails(tenantRef);
-        setData(res?.data as TenantPayload);
-      } catch (e) {
-        console.error("Fetch tenant profile failed:", e);
-        Alert.alert("Error", "Unable to load profile.");
-      } finally {
+
+
+
+
+  const fetchProfileData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const selected = await getSelectedTenant();
+      // NOTE: Your earlier logs showed tenantReference usage,
+      // here the code expects selected.TenantID. Keep whichever is correct in your app.
+      const tenantRef = selected?.TenantID;
+      if (!tenantRef) {
         setLoading(false);
+        Alert.alert("Missing tenant", "No tenant selected in storage.");
+        return;
       }
-    })();
+      const res = await tenentService.getTenantDetails(tenantRef);
+      setData(res?.data as TenantPayload);
+    } catch (e) {
+      console.error("Fetch tenant profile failed:", e);
+      Alert.alert("Error", "Unable to load profile.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchProfileData();
+    }, [fetchProfileData])
+  );
+
+
 
   const handleEditProfile = () => router.push("/others/EditProfile");
   const onCall = () => {
@@ -161,10 +172,11 @@ export default function UserProfile() {
         {/* ---------- HERO ---------- */}
         <View style={styles.heroCard}>
           <ImageBackground
-            source={{ uri: "https://plus.unsplash.com/premium_photo-1676654935937-109c7936b8ff?q=80&w=1171&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            source={{
+              uri: "https://plus.unsplash.com/premium_photo-1676654935937-109c7936b8ff?q=80&w=1171&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
               //  bannerUrl
               //   || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
-               }}
+            }}
             style={styles.banner}
             imageStyle={styles.bannerImage}
             blurRadius={bannerUrl ? 6 : 2}
@@ -173,7 +185,8 @@ export default function UserProfile() {
             <View style={styles.heroRow}>
               <View style={styles.avatarWrap}>
                 <Image
-                  source={{ uri: "https://avatar.iran.liara.run/public/boy"
+                  source={{
+                    uri: "https://avatar.iran.liara.run/public/boy"
                     // logoUrl || "https://avatar.iran.liara.run/public/boy" 
                   }}
                   style={styles.avatar}

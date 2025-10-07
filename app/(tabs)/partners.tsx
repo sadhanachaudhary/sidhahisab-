@@ -10,13 +10,12 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Linking,
   Modal,
   Pressable,
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 type APICustomer = {
   TotalDebit: number | null | undefined;
@@ -58,7 +57,6 @@ export default function Partners() {
   const [rowCount, setRowCount] = useState(0);
   const pageSize = 50;
 
-  const [modalVisible, setModalVisible] = useState(false);
 
   const featureActions = [
     { title: 'Add New Customer', icon: 'add-shopping-cart' as const },
@@ -241,7 +239,7 @@ export default function Partners() {
               <RnText style={[styles.chipValue, { color: balanceColor }]}>{money(balance)}</RnText>
             </View>
             <View
-              style={[styles.chip,{ backgroundColor: inactive ? "#FEE2E2" : "#ECFDF5", borderColor: inactive ? "#FCA5A5" : "#A7F3D0" }]}
+              style={[styles.chip, { backgroundColor: inactive ? "#FEE2E2" : "#ECFDF5", borderColor: inactive ? "#FCA5A5" : "#A7F3D0" }]}
 
             >
               <RnText style={[styles.badgeText, { color: inactive ? "#b91c1c" : "#065f46" }]}>
@@ -293,11 +291,14 @@ export default function Partners() {
       </TouchableOpacity>
     );
   };
-
+  
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
       {/* Floating Add Button */}
-      <TouchableOpacity style={styles.floatingButton} onPress={() => setModalVisible(true)}>
+      <TouchableOpacity style={styles.floatingButton}
+        onPress={() => {
+          router.push('/partners/AddCustomerFormScreen');
+        }}>
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
@@ -316,33 +317,6 @@ export default function Partners() {
 
       </View>
 
-      {/* Actions Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <Pressable onPress={() => setModalVisible(false)} style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            {featureActions.map((action, idx) => (
-              <TouchableOpacity
-                key={idx}
-                style={styles.modalItem}
-                onPress={() => {
-                  setModalVisible(false);
-                  if (action.title === 'Add New Customer') {
-                    router.push('/partners/AddCustomerFormScreen');
-                  }
-                }}
-              >
-                <MaterialIcons
-                  name={action.icon}
-                  size={22}
-                  color={Colors.light.primary}
-                  style={{ marginRight: 10 }}
-                />
-                <RnText>{action.title}</RnText>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
 
       {/* List */}
       {loading ? (
@@ -506,7 +480,7 @@ const styles = StyleSheet.create({
 
   infoCol: { flex: 1 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  customerName: { fontWeight: "800", color: "#111827", fontSize: 16, maxWidth: "80%"},
+  customerName: { fontWeight: "800", color: "#111827", fontSize: 16, maxWidth: "80%" },
 
   badge: {
     paddingHorizontal: 16, paddingVertical: 0,
