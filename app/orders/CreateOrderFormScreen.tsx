@@ -1114,27 +1114,27 @@ export default function CreateOrderFormScreen() {
             </TouchableOpacity>
 
             {summaryOpen && (
-              <View style={styles.card}>
+              <View style={styles.card2}>
                 <Text style={styles.title}>ORDER SUMMARY:</Text>
 
                 <View style={styles.row}>
-                  <Text style={styles.label}>Subtotal:</Text>
+                  <Text style={styles.label2}>Subtotal:</Text>
                   <Text style={styles.value}>₹0.00</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={styles.label}>Freight with Tax:</Text>
+                  <Text style={styles.label2}>Freight with Tax:</Text>
                   <Text style={styles.value}>0.00</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={styles.label}>Tax Amount:</Text>
+                  <Text style={styles.label2}>Tax Amount:</Text>
                   <Text style={styles.value}>0</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={[styles.label, styles.bold]}>Grand Total:</Text>
+                  <Text style={[styles.label2, styles.bold]}>Grand Total:</Text>
                   <Text style={[styles.value, styles.bold]}>₹{grandTotal}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={styles.label}>Round off By:</Text>
+                  <Text style={styles.label2}>Round off By:</Text>
                   <Text style={styles.value}>{roundOffStr}</Text>
                 </View>
 
@@ -1610,7 +1610,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  saveBtn: {
+  saveBtn2: {
     backgroundColor: "#4CAF50",
     padding: 6,
     borderRadius: 6,
@@ -1619,7 +1619,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     // backgroundColor: "#1E90FF",
   },
-  card: {
+  card2: {
     backgroundColor: "#fff",
     padding: 14,
   },
@@ -1633,7 +1633,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 6,
   },
-  label: {
+  label2: {
     color: "#374151",
   },
   value: {
