@@ -62,12 +62,38 @@ export default function AddProductFormScreen() {
 
   const handleChange = (key: keyof typeof form, value: any) =>
     setForm((prev) => ({ ...prev, [key]: value }));
-
   useLayoutEffect(() => {
     navigation.setOptions({
       title: isEdit ? "Update Product" : "Add New Product",
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
+      headerRight: () => (
+        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
+          <TouchableOpacity
+            onPress={handleSave}
+           //disabled={loading}
+            style={{
+              width: '100%',
+              marginRight: 12,
+              backgroundColor: Colors.light.primary,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 18,
+              opacity: loading ? 0.7 : 1,
+
+            }}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={{ color: "#fff", fontWeight: "800" }}>
+                {isEdit ? "Update Product" : "Save Product"}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ),
     });
   }, [navigation, isEdit]);
 
@@ -250,7 +276,7 @@ export default function AddProductFormScreen() {
             placeholder="e.g. 0000"
             disabled={disabled}
           />
-            <CustomDropdown
+          <CustomDropdown
             label="Category"
             value={categoriesList.find((x) => x.categoryId === form.CategoryId)?.name || ""}
             options={categoriesList.map((x) => x.name)}
@@ -273,7 +299,6 @@ export default function AddProductFormScreen() {
           {errors.MainUnit ? <Text style={styles.errorText}>{errors.MainUnit}</Text> : null}
 
           {/* Pricing & Stock */}
-
           <Text style={styles.label}>Price</Text>
           <View style={styles.stepRow}>
             <TouchableOpacity onPress={decPrice} style={styles.stepBtn} disabled={disabled}>
@@ -318,6 +343,8 @@ export default function AddProductFormScreen() {
           </View>
           {errors.Quantity ? <Text style={styles.errorText}>{errors.Quantity}</Text> : null}
           <View style={{ height: 8 }} />
+
+
           {/* Description */}
           <View style={{ height: 8 }} />
           <Text style={styles.sectionTitle}>Description</Text>
@@ -331,7 +358,11 @@ export default function AddProductFormScreen() {
           />
           <View style={{ height: 18 }} />
 
-          <View style={styles.checkboxRow}>
+          <TouchableOpacity
+            style={styles.checkboxRow}
+            onPress={() => handleChange("isActive", !form.isActive)} // toggle value
+            disabled={disabled}
+          >
             <Checkbox
               value={form.isActive}
               onValueChange={(val) => handleChange("isActive", val)}
@@ -347,21 +378,19 @@ export default function AddProductFormScreen() {
             >
               {form.isActive ? "Marked As ACTIVE" : "Mark As ACTIVE"}
             </Text>
-          </View>
+          </TouchableOpacity>
+
+
           <View style={{ height: 18 }} />
-
-
           {/* Actions */}
           <View style={styles.footerRow}>
-            <TouchableOpacity style={styles.resetBtn} onPress={handleReset} disabled={disabled}>
-              <Text style={styles.resetText}>Reset</Text>
-            </TouchableOpacity>
+
             <TouchableOpacity
               style={[styles.saveBtn, disabled && { opacity: 0.7 }]}
               onPress={handleSave}
               disabled={disabled}
             >
-              <Text style={styles.saveText}>{isEdit ? "Update" : "Save"}</Text>
+              <Text style={styles.saveText}>{isEdit ? "Update Product" : "Save Product"}</Text>
             </TouchableOpacity>
           </View>
 
@@ -423,10 +452,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
     borderRadius: 8,
-    padding: 10,
-    minWidth: 60,
+    paddingHorizontal: 12,
+    // paddingVertical: 10,
+    color: "#111827",
     backgroundColor: "#fff",
   },
+
 
   checkboxRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, marginBottom: 6 },
   checkbox: { width: 20, height: 20 },

@@ -1,13 +1,12 @@
 import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
-import { forceLogout } from "@/services/logoutHelper";
 import { getSelectedTenant } from "@/services/TenantService";
 import tenentService from "@/services/tenentService";
 import { useFocusEffect } from "@react-navigation/native";
 import { useNavigation, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 type TenantForm = {
     // profile
@@ -68,6 +67,34 @@ export default function EditProfile() {
             title: "Edit Profile",
             headerStyle: { backgroundColor: Colors.dark.primary },
             headerTintColor: Colors.dark.white,
+            headerRight: () => (
+                <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
+
+
+
+                    <TouchableOpacity
+                        onPress={handleSave}
+                        // disabled={!canSave}
+                        style={[{
+                            width: '100%',
+                            marginRight: 0,
+                            backgroundColor: Colors.light.primary,
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            borderRadius: 18,
+                            opacity: saving ? 0.7 : 1,
+
+                        },
+                        //  !canSave && { opacity: 0.6 }
+                        ]}
+                        activeOpacity={0.85}
+                    >
+                        {saving ? <ActivityIndicator color="#fff" /> : <RnText style={styles.saveText}>Save Changes</RnText>}
+                    </TouchableOpacity>
+
+
+                </View>
+            ),
         });
     }, [navigation]);
 
@@ -281,6 +308,12 @@ export default function EditProfile() {
                     {saving ? <ActivityIndicator color="#fff" /> : <RnText style={styles.saveText}>Save Changes</RnText>}
                 </TouchableOpacity>
             </View>
+
+                    {saving && (
+                      <View style={styles.loadingOverlay}>
+                        <ActivityIndicator size="large" color={Colors.light.primary} />
+                      </View>
+                    )}
         </ScrollContainer>
     );
 }
@@ -389,4 +422,11 @@ const styles = StyleSheet.create({
         marginTop: 6,
     },
     saveText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+      /* Loading overlay */
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.6)",
+  },
 });

@@ -46,9 +46,37 @@ export default function AddCustomerFormScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: id ? 'Edit Customer' : 'Add New Customer',
+      title: id ? 'Edit Customer' : 'Add Customer',
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
+
+      headerRight: () => (
+        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
+          <TouchableOpacity
+            onPress={handleSave}
+            //disabled={loading}
+            style={{
+              width: '100%',
+              marginRight: 12,
+              backgroundColor: Colors.light.primary,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 18,
+              opacity: loading ? 0.7 : 1,
+
+            }}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={{ color: "#fff", fontWeight: "800" }}>
+                {id ? "Update" : "Save"}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ),
     });
   }, [navigation, id]);
 
@@ -233,7 +261,16 @@ export default function AddCustomerFormScreen() {
           />
 
           <View style={styles.rowBetween}>
-            <View style={styles.checkboxRow}>
+            <TouchableOpacity
+              style={styles.checkboxRow}
+              onPress={() => {
+                const newVal = !sameAsAddress;
+                setSameAsAddress(newVal);
+                if (newVal) setBillingAddress(address);
+              }}
+              activeOpacity={0.8}
+              disabled={disabled}
+            >
               <Checkbox
                 value={sameAsAddress}
                 onValueChange={(val) => {
@@ -243,8 +280,16 @@ export default function AddCustomerFormScreen() {
                 style={styles.checkbox}
                 disabled={disabled}
               />
-              <Text>Billing same as Address</Text>
-            </View>
+              <Text
+                style={[
+                  styles.statusText,
+                  { color: sameAsAddress ? "#0ea5e9" : "#64748b" },
+                ]}
+              >
+                Billing same as Address
+              </Text>
+            </TouchableOpacity>
+
           </View>
 
           <Field
@@ -261,7 +306,16 @@ export default function AddCustomerFormScreen() {
           />
 
           <View style={styles.rowBetween}>
-            <View style={styles.checkboxRow}>
+            <TouchableOpacity
+              style={styles.checkboxRow}
+              onPress={() => {
+                const newVal = !sameAsBilling;
+                setSameAsBilling(newVal);
+                if (newVal) setShippingAddress(billingAddress);
+              }}
+              activeOpacity={0.8}
+              disabled={disabled}
+            >
               <Checkbox
                 value={sameAsBilling}
                 onValueChange={(val) => {
@@ -271,8 +325,16 @@ export default function AddCustomerFormScreen() {
                 style={styles.checkbox}
                 disabled={disabled}
               />
-              <Text>Shipping same as Billing</Text>
-            </View>
+              <Text
+                style={[
+                  styles.statusText,
+                  { color: sameAsBilling ? "#0ea5e9" : "#64748b" },
+                ]}
+              >
+                Shipping same as Billing
+              </Text>
+            </TouchableOpacity>
+
           </View>
 
           <Field
@@ -285,39 +347,48 @@ export default function AddCustomerFormScreen() {
             editable={!sameAsBilling && !disabled}
           />
           {/* </View> */}
-
+          <View style={{ height: 8 }} />
           {/* Status */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Status</Text>
-            <View style={styles.checkboxRow}>
-              <Checkbox
-                value={isActive}
-                onValueChange={setIsActive}
-                style={styles.checkbox}
-                disabled={disabled}
-              />
-              <Text style={[styles.statusText, { color: isActive ? '#0ea5e9' : '#64748b' }]}>
-                {isActive ? 'Marked As ACTIVE' : 'Mark As Active'}
-              </Text>
-            </View>
+          <TouchableOpacity
+            style={styles.checkboxRow}
+            onPress={() => setIsActive(!isActive)}
+            activeOpacity={0.8}
+            disabled={disabled}
+          >
+            <Checkbox
+              value={isActive}
+              onValueChange={setIsActive}
+              style={styles.checkbox}
+              disabled={disabled}
+            />
+            <Text
+              style={[
+                styles.statusText,
+                { color: isActive ? "#0ea5e9" : "#64748b" },
+              ]}
+            >
+              {isActive ? "Marked As ACTIVE" : "Mark As Active"}
+            </Text>
+          </TouchableOpacity>
 
-          </View>
+
+          <View style={{ height: 8 }} />
 
           {/* Footer buttons */}
           <View style={styles.footerRow}>
-            <TouchableOpacity style={styles.resetBtn} onPress={handleReset} disabled={disabled}>
+            {/* <TouchableOpacity style={styles.resetBtn} onPress={handleReset} disabled={disabled}>
               <Text style={styles.resetText}>Reset</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
             <TouchableOpacity
               style={[styles.saveBtn, disabled && { opacity: 0.7 }]}
               onPress={handleSave}
               disabled={disabled}
             >
-              <Text style={styles.saveText}>{id ? 'Update' : 'Save'}</Text>
+              <Text style={styles.saveText}>{id ? 'Update Customer' : 'Save Customer'}</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={{ height: 24 }} />
+          <View style={{ height: 64 }} />
         </View>
       </ScrollContainer>
     </KeyboardAvoidingView>
@@ -345,7 +416,7 @@ function Field({
         {...rest}
         // editable={editable && !disabled}
         style={[
-          styles.input,
+          // styles.input,
           showError && { borderColor: '#ef4444', backgroundColor: '#fff' },
           rest.style,
         ]}
@@ -389,7 +460,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
 
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 8 },
   checkbox: { width: 20, height: 20 },
 

@@ -4,7 +4,7 @@ import { Colors } from "@/constants/Colors";
 import { FontAwesome5, Ionicons, Octicons } from "@expo/vector-icons";
 import { Tabs, useRouter } from "expo-router";
 import React from "react";
-import { Image, Pressable, SafeAreaView, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 
 export default function TabLayout() {
   const router = useRouter();
@@ -48,7 +48,7 @@ export default function TabLayout() {
         },
         tabBarActiveTintColor: Colors.light.primary,
         tabBarInactiveTintColor: Colors.light.tabIconDefault,
-        tabBarShowLabel: true,
+        tabBarShowLabel: true, // ensure labels are allowed
         tabBarItemStyle: {
           margin: 4,
           borderRadius: 10,
@@ -63,7 +63,6 @@ export default function TabLayout() {
         name="home"
         options={{
           title: "Home",
-          tabBarButton: (props) => <CustomTabButton {...props} />,
           tabBarIcon: ({ color, size }) => (
             <Octicons name="home" size={size ?? 22} color={color} />
           ),
@@ -74,7 +73,6 @@ export default function TabLayout() {
         name="products"
         options={{
           title: "Products",
-          tabBarButton: (props) => <CustomTabButton {...props} />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="box-open" size={size ?? 22} color={color} />
           ),
@@ -85,7 +83,6 @@ export default function TabLayout() {
         name="partners"
         options={{
           title: "Partners",
-          tabBarButton: (props) => <CustomTabButton {...props} />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="user-friends" size={size ?? 20} color={color} />
           ),
@@ -96,7 +93,6 @@ export default function TabLayout() {
         name="orders"
         options={{
           title: "Orders",
-          tabBarButton: (props) => <CustomTabButton {...props} />,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="cart" size={size ?? 24} color={color} />
           ),
@@ -107,7 +103,6 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
-          tabBarButton: (props) => <CustomTabButton {...props} />,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size ?? 24} color={color} />
           ),
@@ -116,15 +111,3 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
-// custom button
-const CustomTabButton = (props: any) => {
-  const { ref, ...rest } = props;
-  return (
-    <SafeAreaView>
-      <Pressable {...rest} android_ripple={null} style={props.style}>
-        {props.children}
-      </Pressable>
-    </SafeAreaView>
-  );
-};

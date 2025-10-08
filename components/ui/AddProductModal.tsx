@@ -94,14 +94,26 @@ const AddProductModal: React.FC<Props> = ({
           />
 
           {/* IsActive */}
-          <View style={styles.checkboxRow}>
+          <TouchableOpacity
+            style={styles.checkboxRow}
+            onPress={() => onChange({ IsActive: value.IsActive === "true" ? "false" : "true" })}
+            activeOpacity={0.8}
+          >
             <Checkbox
               value={value.IsActive === "true"}
               onValueChange={(val) => onChange({ IsActive: val ? "true" : "false" })}
               style={{ marginRight: 8 }}
             />
-            <Text>Is Active</Text>
-          </View>
+            <Text
+              style={[
+                {},
+                { color: value.IsActive === "true" ? "#0a7d3eff" : "#64748b" },
+              ]}
+            >
+              {value.IsActive === "true" ? "Marked As ACTIVE" : "Mark As Active"}
+            </Text>
+          </TouchableOpacity>
+
 
           <View style={styles.row}>
             <TouchableOpacity onPress={onCancel} style={[styles.btn, styles.cancel]}>

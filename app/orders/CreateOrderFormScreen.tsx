@@ -261,19 +261,15 @@ export default function CreateOrderFormScreen() {
   };
 
   const createInlineCustomer = async () => {
+    if (!newCust.Name) return Alert.alert("Validation", "Please enter customer name");
+
+    if (!newCust.Phone) return Alert.alert("Validation", "Please enter customer phone number");
     try {
       setSavingInline(true);
       const tenant = await getSelectedTenant();
       const fd = new FormData();
       fd.append("Name", newCust.Name);
       fd.append("Phone", newCust.Phone);
-      // fd.append("Email", newCust.email);
-      // fd.append("IsActive", "true");
-      // fd.append("CustomerType", "gt");
-      // fd.append("ImageURL", "");
-      // fd.append("UploadDocument", "");
-      // fd.append("DomainName", "");
-      // Local preview log of FD (nice to have)
       const fdPreview: Record<string, any> = {};
       // @ts-ignore
       for (const [k, v] of fd.entries()) fdPreview[k] = v;
@@ -301,6 +297,11 @@ export default function CreateOrderFormScreen() {
   };
 
   const createInlineProduct = async () => {
+    if (!newProd.Name) return Alert.alert("Validation", "Please enter product name");
+    if (!newProd.Price) return Alert.alert("Validation", "Please enter price");
+    if (!newProd.CategoryId) return Alert.alert("Validation", "Please select category");
+    if (!newProd.MainUnit || !unitsList[0].unitID) return Alert.alert("Validation", "Please select unit");
+
     try {
       setSavingInline(true);
       const tenant = await getSelectedTenant();
@@ -512,85 +513,85 @@ export default function CreateOrderFormScreen() {
     return unitsList.find(u => u.unitID === id)?.unitName ?? "";
   };
 
-/** ---------- Prefill in edit (robust to API variations) ---------- */
-useEffect(() => {
-  if (!isEdit || !editOrderId) return;
+  /** ---------- Prefill in edit (robust to API variations) ---------- */
+  useEffect(() => {
+    if (!isEdit || !editOrderId) return;
 
-  (async () => {
-    try {
-      setInitializing(true);
-      const tenant = await getSelectedTenant();
-      const tenantId = tenant?.TenantID;
+    (async () => {
+      try {
+        setInitializing(true);
+        const tenant = await getSelectedTenant();
+        const tenantId = tenant?.TenantID;
 
-      const res = await orderService.getOrderDetails(tenantId, editOrderId);
-      const data: any = res?.data ?? {};
+        const res = await orderService.getOrderDetails(tenantId, editOrderId);
+        const data: any = res?.data ?? {};
 
-      // Status
-      const apiStatus = data.status ?? data.Status ?? 'Draft';
-      setStatus(mapApiStatusToUi(apiStatus));
+        // Status
+        const apiStatus = data.status ?? data.Status ?? 'Draft';
+        setStatus(mapApiStatusToUi(apiStatus));
 
-      // Customer (ID + visible name in input)
-      const cid = data.customerId ?? data.CustomerId ?? null;
-      setCustomer(cid);
-      setCustomerQuery(data.customerName ?? data.CustomerName ?? '');
+        // Customer (ID + visible name in input)
+        const cid = data.customerId ?? data.CustomerId ?? null;
+        setCustomer(cid);
+        setCustomerQuery(data.customerName ?? data.CustomerName ?? '');
 
-      // Dates
-      const odt = data.orderDate ?? data.OrderDate;
-      setOrderDate(odt ? new Date(odt) : new Date());
+        // Dates
+        const odt = data.orderDate ?? data.OrderDate;
+        setOrderDate(odt ? new Date(odt) : new Date());
 
-      // Notes
-      setRemark(data.remarks ?? data.Remarks ?? '');
-      setTerms(data.termsAndCondition ?? data.TermsAndCondition ?? '');
-      setTopLevelDescription(data.description ?? data.Description ?? '');
+        // Notes
+        setRemark(data.remarks ?? data.Remarks ?? '');
+        setTerms(data.termsAndCondition ?? data.TermsAndCondition ?? '');
+        setTopLevelDescription(data.description ?? data.Description ?? '');
 
-      // Addresses (only set if supplied)
-      if ('billingAddress' in data || 'BillingAddress' in data) {
-        setBillingAddress(data.billingAddress ?? data.BillingAddress ?? '');
+        // Addresses (only set if supplied)
+        if ('billingAddress' in data || 'BillingAddress' in data) {
+          setBillingAddress(data.billingAddress ?? data.BillingAddress ?? '');
+        }
+        if ('shippingAddress' in data || 'ShippingAddress' in data) {
+          setShippingAddress(data.shippingAddress ?? data.ShippingAddress ?? '');
+        }
+
+        // Custom labels (array or stringified)
+        const rawLabels =
+          Array.isArray(data.customfields) ? data.customfields :
+            Array.isArray(data.Customfields) ? data.Customfields :
+              typeof data.customfields === 'string' ? (() => { try { return JSON.parse(data.customfields); } catch { return []; } })() :
+                typeof data.Customfields === 'string' ? (() => { try { return JSON.parse(data.Customfields); } catch { return []; } })() :
+                  [];
+
+        const withIds = (rawLabels || []).map((x: any, i: number) => ({
+          id: i + 1,
+          label: x?.label ?? x?.fieldName ?? '',
+          value: x?.value ?? '',
+          amount: 0,
+        }));
+        setCustomLabels(withIds);
+
+        // Order lines
+        const details: any[] =
+          (Array.isArray(data.orderDetails) && data.orderDetails) ||
+          (typeof data.OrderDetails === 'string'
+            ? (() => { try { return JSON.parse(data.OrderDetails); } catch { return []; } })()
+            : Array.isArray(data.OrderDetails) ? data.OrderDetails : []);
+
+        // Normalize each row (prefer product.name when present)
+        const rows: OrderRow[] = (details || []).map((d) =>
+          normalizeOrderRow({
+            ...d,
+            // help name resolution for normalizeOrderRow
+            name: d?.product?.name ?? d?.Productname ?? d?.name,
+          })
+        );
+        setOrderProducts(rows);
+      } catch (e) {
+        console.error('getOrderDetails error', e);
+        Alert.alert('Error', 'Failed to load order details.');
+      } finally {
+        setInitializing(false);
       }
-      if ('shippingAddress' in data || 'ShippingAddress' in data) {
-        setShippingAddress(data.shippingAddress ?? data.ShippingAddress ?? '');
-      }
-
-      // Custom labels (array or stringified)
-      const rawLabels =
-        Array.isArray(data.customfields) ? data.customfields :
-        Array.isArray(data.Customfields) ? data.Customfields :
-        typeof data.customfields === 'string' ? (() => { try { return JSON.parse(data.customfields); } catch { return []; } })() :
-        typeof data.Customfields === 'string' ? (() => { try { return JSON.parse(data.Customfields); } catch { return []; } })() :
-        [];
-
-      const withIds = (rawLabels || []).map((x: any, i: number) => ({
-        id: i + 1,
-        label: x?.label ?? x?.fieldName ?? '',
-        value: x?.value ?? '',
-        amount: 0,
-      }));
-      setCustomLabels(withIds);
-
-      // Order lines
-      const details: any[] =
-        (Array.isArray(data.orderDetails) && data.orderDetails) ||
-        (typeof data.OrderDetails === 'string'
-          ? (() => { try { return JSON.parse(data.OrderDetails); } catch { return []; } })()
-          : Array.isArray(data.OrderDetails) ? data.OrderDetails : []);
-
-      // Normalize each row (prefer product.name when present)
-      const rows: OrderRow[] = (details || []).map((d) =>
-        normalizeOrderRow({
-          ...d,
-          // help name resolution for normalizeOrderRow
-          name: d?.product?.name ?? d?.Productname ?? d?.name,
-        })
-      );
-      setOrderProducts(rows);
-    } catch (e) {
-      console.error('getOrderDetails error', e);
-      Alert.alert('Error', 'Failed to load order details.');
-    } finally {
-      setInitializing(false);
-    }
-  })();
-}, [isEdit, editOrderId]);
+    })();
+  }, [isEdit, editOrderId]);
 
 
   /** ---------- Product add / update / remove ---------- */
@@ -884,6 +885,23 @@ useEffect(() => {
 
 
 
+
+  // ====================================================
+  // const [summaryOpen, setSummaryOpen] = useState(false);
+  // const [saving, setSaving] = useState(false);
+
+  // const grandTotal = 0;
+  // const totalAmount = 0;
+  // const roundOffStr = "+0.00";
+
+  // const toggleSummary = () => setSummaryOpen(!summaryOpen);
+  // const handleSave = () => {
+  //   setSaving(true);
+  //   setTimeout(() => setSaving(false), 1000);
+  // };
+
+
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollContainer>
@@ -1062,65 +1080,88 @@ useEffect(() => {
           {/* Totals (Expandable Summary) */}
           <View style={{ height: 8 }} />
 
-          <View style={styles.card}>
-            {/* Header row – tap to expand/collapse */}
+          <View style={styles.container2}>
+            {/* Summary Header */}
             <TouchableOpacity
               onPress={toggleSummary}
               activeOpacity={0.8}
-              style={styles.summaryHeader}
+              style={styles.headerBar}
             >
-              <Text style={styles.sectionTitle}>Summary</Text>
+              <Text style={styles.headerText}>
+                {summaryOpen ? "Close Summary" : "Grand Total:"}
+              </Text>
+              {!summaryOpen && (
+                <Text style={styles.headerTotal}>₹{grandTotal.toFixed(2)}</Text>
+              )}
 
-              <View style={styles.summaryRight}>
-                <Text style={styles.summaryGrandTotal}>₹{grandTotal.toFixed(2)}</Text>
-                <MaterialIcons
-                  name="expand-more"
-                  size={26}
-                  color="#374151"
-                  style={{
-                    transform: [{ rotate: summaryOpen ? "180deg" : "0deg" }],
-                    marginLeft: 6,
-                  }}
-                />
-              </View>
-            </TouchableOpacity>
-
-            {/* Body (collapsible) */}
-            {summaryOpen && (
-              <View>
-                <View style={styles.totalsLineRow}>
-                  <Text style={styles.totalsLabel}>Total</Text>
-                  <Text style={styles.totalsValue}>₹{totalAmount.toFixed(2)}</Text>
-                </View>
-                <View style={styles.totalsLineRow}>
-                  <Text style={styles.totalsLabel}>Round Off</Text>
-                  <Text style={styles.totalsValue}>{roundOffStr}</Text>
-                </View>
-                <View style={[styles.totalsLineRow, { marginTop: 6 }]}>
-                  <Text style={[styles.totalsLabel, styles.totalsStrong]}>Grand Total</Text>
-                  <Text style={[styles.totalsValue, styles.totalsStrong]}>₹{grandTotal.toFixed(2)}</Text>
-                </View>
-
-                {/* Save button INSIDE summary */}
+              <View style={styles.headerActions}>
                 <TouchableOpacity
                   onPress={handleSave}
                   disabled={saving}
-                  activeOpacity={0.9}
-                  style={[styles.summarySaveBtn, { opacity: saving ? 0.7 : 1 }]}
+                  style={[styles.saveBtnLarge, { opacity: saving ? 0.7 : 1, marginRight: 8 }]}
                 >
                   {saving ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={styles.summarySaveText}>
-                      {isEdit ? "Update Order" : "Save Order"}
-                    </Text>
+                    <Text style={styles.saveBtnText}>Save Order</Text>
                   )}
                 </TouchableOpacity>
+
+                <TouchableOpacity style={styles.actionBtn}  onPress={toggleSummary}>
+                  <MaterialIcons name="expand-more" size={26} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+
+            {summaryOpen && (
+              <View style={styles.card}>
+                <Text style={styles.title}>ORDER SUMMARY:</Text>
+
+                <View style={styles.row}>
+                  <Text style={styles.label}>Subtotal:</Text>
+                  <Text style={styles.value}>₹0.00</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Freight with Tax:</Text>
+                  <Text style={styles.value}>0.00</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Tax Amount:</Text>
+                  <Text style={styles.value}>0</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={[styles.label, styles.bold]}>Grand Total:</Text>
+                  <Text style={[styles.value, styles.bold]}>₹{grandTotal}</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Round off By:</Text>
+                  <Text style={styles.value}>{roundOffStr}</Text>
+                </View>
+
+                <View style={styles.divider} />
+
+                {/* <View style={styles.row}>
+                  <Text style={styles.label}>Paid Amount:</Text>
+                  <Text style={styles.value}>0</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Mark as PAID:</Text>
+                  <Text style={styles.value}>☐</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Remaining Amount:</Text>
+                  <Text style={styles.value}>0</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Balance Due Date:</Text>
+                  <Text style={styles.value}>Select date</Text>
+                </View> */}
+
+
               </View>
             )}
           </View>
-
-          <View style={{ height: 20 }} />
+          <View style={{ height: 64 }} />
 
 
           {/* <TouchableOpacity
@@ -1543,4 +1584,81 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
+  container2: {
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: "#fff",
+  },
+  headerBar: {
+    backgroundColor: Colors.dark.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  headerText: {
+    color: "#fff",
+    fontWeight: "600",
+  },
+  headerTotal: {
+    color: "#fff",
+    fontWeight: "700",
+    marginLeft: 5,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  saveBtn: {
+    backgroundColor: "#4CAF50",
+    padding: 6,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  actionBtn: {
+    // backgroundColor: "#1E90FF",
+  },
+  card: {
+    backgroundColor: "#fff",
+    padding: 14,
+  },
+  title: {
+    fontWeight: "700",
+    marginBottom: 10,
+    color: "#111827",
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  label: {
+    color: "#374151",
+  },
+  value: {
+    color: "#111827",
+    fontWeight: "500",
+  },
+  bold: {
+    fontWeight: "700",
+  },
+  divider: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+    marginVertical: 8,
+  },
+  saveBtnLarge: {
+    backgroundColor: Colors.dark.primary,
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor:Colors.dark.white
+  },
+  saveBtnText: {
+    color: "#fff",
+    fontWeight: "600",
+  },
 });
