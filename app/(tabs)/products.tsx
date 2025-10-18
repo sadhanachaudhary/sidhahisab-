@@ -1,24 +1,24 @@
+// screens/Products.tsx
+import { SkeletonList } from "@/components/ProductSkeleton";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
-import inventoryService from "@/services/inventoryService";
-import { forceLogout } from "@/services/logoutHelper";
-import { getSelectedTenant } from "@/services/TenantService";
+import { useProducts } from "@/context/ProductsContext";
 import { hp, wp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Image,
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 
+/* -------------------- types (local/for typings) ------------------- */
 type APIProduct = {
   Product_Id: number;
   Product_Name: string;
@@ -32,121 +32,81 @@ type APIProduct = {
   Category_Name?: string | null;
 };
 
-type PagedResponse<T> = {
-  results: T[];
-  currentPage: number;
-  pageCount: number;
-  pageSize: number;
-  rowCount: number;
-};
-
+/* ------------------ component ------------------ */
 export default function Products() {
   const router = useRouter();
 
-  const featureActions = [
-    { title: "Add New Product", icon: "add-shopping-cart" },
-    { title: "Download bar code", icon: "receipt" },
-    { title: "Import Products", icon: "upload" },
-  ];
+  const {
+    products,
+    loading,
+    loadingInitial,
+    page: currentPage,
+    pageCount,
+    rowCount,
+    pageSize,
+    search: contextSearch,
+    setSearch,
+    fetchProducts,
+    deleteProduct,
+    refreshIfEmpty,
+    forceRefresh,
+  } = useProducts();
 
-  const [search, setSearch] = useState("");
+  // local search text (debounced before firing server fetch)
+  const [localSearch, setLocalSearch] = useState<string>(contextSearch || "");
+  const searchRef = useRef<string>(localSearch);
+  searchRef.current = localSearch;
 
-  const [products, setProducts] = useState<APIProduct[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // pagination
-  const [page, setPage] = useState(1);
-  const [pageCount, setPageCount] = useState(1);
-  const [rowCount, setRowCount] = useState(0);
-  const pageSize = 10;
-
-  const fetchProducts = useCallback(async (pageNum: number) => {
-    try {
-      setLoading(true);
-      const tenantId = await getSelectedTenant();
-      console.log(tenantId.TenantID);
-      const filterData = {
-        columns: "*",
-        pageNumber: pageNum,
-        pageSize,
-        sortData: "Product_Name desc",
-        searchParams: "[]",
-        tableName: "",
-        sortBy: "ASC",
-        qID: 0,
-      };
-      const response = await inventoryService.getProducts(filterData, tenantId.TenantID);
-      const data: PagedResponse<APIProduct> = response?.data ?? {
-        results: [],
-        currentPage: pageNum,
-        pageCount: 1,
-        pageSize,
-        rowCount: 0,
-      };
-
-      setProducts(data.results ?? []);
-      setPage(data.currentPage ?? pageNum);
-      setPageCount(data.pageCount ?? 1);
-      setRowCount(data.rowCount ?? (data.results?.length ?? 0));
-    } catch (error) {
-      await forceLogout();
-      console.error("Error fetching products:", error);
-      // Alert.alert("Error", "Failed to load products");
-      throw new Error("Failed to fetch products");
-
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-
-
+  // ensure provider loads initial data if empty on focus, and fetch first page
   useFocusEffect(
     React.useCallback(() => {
-      fetchProducts(1);
-    }, [fetchProducts])
+      (async () => {
+        await refreshIfEmpty();
+        // fetch page 1 with current search
+        await fetchProducts(1, localSearch);
+      })();
+    }, [refreshIfEmpty, fetchProducts, localSearch])
   );
 
-  // search in current page results
-  const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((p) => {
-      const name = (p.Product_Name ?? "").toLowerCase();
-      const cat = (p.Category_Name ?? "").toLowerCase();
-      return name.includes(q) || cat.includes(q);
-    });
-  }, [products, search]);
+  // debounce search input -> call server
+  useEffect(() => {
+    const t = setTimeout(() => {
+      // update context search (optional) and fetch page 1
+      setSearch(localSearch);
+      fetchProducts(1, localSearch);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [localSearch, fetchProducts, setSearch]);
 
-  // Reusable Button
-  function ActionButton({
-    title,
-    onPress,
-    type = "primary",
-  }: {
-    title: string;
-    onPress?: () => void;
-    type?: "primary" | "success";
-  }) {
-    return (
-      <TouchableOpacity
-        style={[styles.btn, type === "success" && styles.addBtn]}
-        onPress={onPress}
-      >
-        <RnText style={styles.btnText}>{title}</RnText>
-      </TouchableOpacity>
-    );
-  }
+  const onSearchChange = (text: string) => {
+    setLocalSearch(text);
+  };
 
-  // Item card
+  const handleDelete = async (item: APIProduct) => {
+    Alert.alert("Delete Product", `Delete "${item.Product_Name}"?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteProduct(item.Product_Id);
+            // deleteProduct implementation in context refetches current page
+          } catch (err) {
+            console.error("deleteProduct error", err);
+            Alert.alert("Error", "Could not delete product");
+          }
+        },
+      },
+    ]);
+  };
+
   const renderItem = ({ item }: { item: APIProduct }) => {
-    const fallbackImg =
-      "https://www.sidhahisab.com/assets/images/productdummy.png";
-    const img = item.ImagePath ? fallbackImg : fallbackImg;
+    const fallbackImg = "https://www.sidhahisab.com/assets/images/productdummy.png";
+    const img = item.ImagePath && item.ImagePath.length > 0 ? item.ImagePath : fallbackImg;
 
     return (
       <View style={styles.card}>
-        {/* TOP: Image + content + actions */}
         <View style={styles.topRow}>
           <Image source={{ uri: img }} style={styles.image} />
 
@@ -166,9 +126,7 @@ export default function Products() {
             )}
 
             <View style={styles.priceRow}>
-              <RnText style={styles.priceText}>
-                ₹ {item.Product_Price ?? 0}
-              </RnText>
+              <RnText style={styles.priceText}>₹ {item.Product_Price ?? 0}</RnText>
               {item.Product_IsActive !== null && item.Product_IsActive !== undefined && (
                 <View
                   style={[
@@ -200,37 +158,11 @@ export default function Products() {
               style={styles.iconButton}
               activeOpacity={0.8}
             >
-
               <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() =>
-                Alert.alert(
-                  "Delete Product",
-                  `Are you sure you want to delete "${item.Product_Name}"?`,
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "Delete",
-                      style: "destructive",
-                      onPress: async () => {
-                        try {
-                          const tenantId = await getSelectedTenant();
-                          console.log(tenantId.TenantID);
-                          await inventoryService.deleteProduct(String(item.Product_Id), tenantId.TenantID);
-                          setProducts((prev) =>
-                            prev.filter((p) => p.Product_Id !== item.Product_Id)
-                          );
-                        } catch (error) {
-                          console.error("Error deleting product:", error);
-                          Alert.alert("Error", "Could not delete product");
-                        }
-                      },
-                    },
-                  ]
-                )
-              }
+              onPress={() => handleDelete(item)}
               style={[styles.iconButton, { marginTop: 8 }]}
               activeOpacity={0.8}
             >
@@ -239,8 +171,7 @@ export default function Products() {
           </View>
         </View>
 
-        {/* BOTTOM: chips */}
-        <View style={[styles.bottomRow, { width: '100%' }]}>
+        <View style={[styles.bottomRow, { width: "100%" }]}>
           <View style={styles.chip}>
             <RnText style={styles.chipLabel}>HSN : </RnText>
             <RnText style={styles.chipValue}>{item.HSNCode || "—"}</RnText>
@@ -256,44 +187,40 @@ export default function Products() {
             <RnText style={styles.chipValue}>{item.Inventory_Quantity ?? 0}</RnText>
           </View>
         </View>
-
       </View>
     );
   };
+
+  const showSkeleton = loadingInitial && (!products || products.length === 0);
+  const listData = products ?? [];
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
       {/* Floating Add */}
       <TouchableOpacity
         style={styles.floatingButton}
-        onPress={() => {
-          router.push("/products/AddProductFormScreen");
-        }}
+        onPress={() => router.push("/products/AddProductFormScreen")}
       >
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
-
-      {/* Header */}
-      {/* <View style={{ paddingHorizontal: 16 }}>
-        <AppHeader />
-      </View> */}
 
       {/* Search */}
       <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
         <TextInput
           placeholder="Search by Product or Category"
           style={styles.searchInput}
-          value={search}
-          onChangeText={setSearch}
+          value={localSearch}
+          onChangeText={onSearchChange}
         />
       </View>
+
       {/* List */}
-      {loading ? (
-        <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
+      {showSkeleton ? (
+        <SkeletonList count={6} />
       ) : (
         <>
           <FlatList
-            data={filteredProducts}
+            data={listData}
             keyExtractor={(item) => String(item.Product_Id)}
             renderItem={renderItem}
             ListEmptyComponent={
@@ -304,23 +231,24 @@ export default function Products() {
             contentContainerStyle={styles.listContainer}
           />
 
-          {/* Pagination */}
+          {/* Pagination footer (server-driven) */}
           <View style={styles.pagination}>
             <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} products
+              Page {currentPage} of {pageCount} · {rowCount} products
             </RnText>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row" }}>
               <TouchableOpacity
-                disabled={page <= 1}
-                onPress={() => fetchProducts(page - 1)}
-                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+                disabled={currentPage <= 1 || loading}
+                onPress={() => fetchProducts(Math.max(1, currentPage - 1), localSearch)}
+                style={[styles.pageBtn, (currentPage <= 1 || loading) && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Prev</RnText>
               </TouchableOpacity>
+              <View style={{ width: 8 }} />
               <TouchableOpacity
-                disabled={page >= pageCount}
-                onPress={() => fetchProducts(page + 1)}
-                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
+                disabled={currentPage >= pageCount || loading}
+                onPress={() => fetchProducts(Math.min(pageCount, currentPage + 1), localSearch)}
+                style={[styles.pageBtn, (currentPage >= pageCount || loading) && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Next</RnText>
               </TouchableOpacity>
@@ -331,49 +259,51 @@ export default function Products() {
     </View>
   );
 }
+
+/* ---------------- styles (reused + slight tweaks) ---------------- */
 const styles = StyleSheet.create({
   listContainer: {
-    padding: wp(3),
+    paddingHorizontal: wp(3),
     paddingBottom: hp(5),
   },
 
   card: {
     backgroundColor: "#fff",
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#eee",
-    padding: 12,
+    borderColor: "#e5e7eb",
+    padding: 14,
     marginHorizontal: 10,
-    marginBottom: 12,
+    marginBottom: 14,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowRadius: 5,
+    elevation: 2,
   },
   topRow: { flexDirection: "row", alignItems: "flex-start" },
   image: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+    width: 60,
+    height: 60,
+    borderRadius: 12,
     resizeMode: "cover",
-    marginRight: 10,
+    marginRight: 12,
     backgroundColor: "#f3f4f6",
   },
-  midCol: { flex: 1, minHeight: 64 },
-  productName: { color: Colors.light.primary, fontWeight: "800", fontSize: 15 },
-  category: { color: "#64748b", fontWeight: "700", fontSize: 12, marginTop: 2 },
-  productDesc: { fontSize: 12, color: "#6b7280", marginTop: 2 },
+
+  midCol: { flex: 1, minHeight: 68 },
+  productName: { color: Colors.light.primary, fontWeight: "800", fontSize: 16 },
+  category: { color: "#64748b", fontWeight: "600", fontSize: 12, marginTop: 2 },
+  productDesc: { fontSize: 13, color: "#4B5563", marginTop: 2 },
 
   priceRow: {
     marginTop: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
   },
   priceText: { fontSize: 16, fontWeight: "800", color: Colors.light.primary },
 
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   badgeText: { fontSize: 11, fontWeight: "700" },
 
   actionsCol: { marginLeft: 8, alignItems: "flex-end" },
@@ -387,25 +317,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    justifyContent: "flex-end",   // ➜ align all chips to the right
-    flexWrap: "wrap",              // (optional) wrap if not enough space
+    gap: 6,
+    flexWrap: "wrap",
   },
 
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
     backgroundColor: "#f8fafc",
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
   chipLabel: {
     fontSize: 11,
     color: "#6b7280",
-    marginRight: 6,
+    marginRight: 4,
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.4,
@@ -416,68 +345,48 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: "row",
     flexWrap: "wrap",
-    padding: 10,
-    gap: 10,
+    padding: 12,
     alignItems: "center",
   },
   searchInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginHorizontal: 8
+    borderColor: "#d1d5db",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: "#f9fafb",
+    fontSize: 14,
+    color: "#111827",
+    shadowColor: "#000",
+    shadowOpacity: 0.03,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 1,
   },
-
-  // Buttons
-  btn: { backgroundColor: "#007bff", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 6 },
-  addBtn: { backgroundColor: "#28a745" },
-  btnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
 
   // Floating +
   floatingButton: {
     position: "absolute",
-    bottom: 20,
-    right: 20,
+    bottom: 16,
+    right: 24,
     backgroundColor: Colors.light.primary,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
-    shadowRadius: 3.5,
-    elevation: 5,
+    shadowRadius: 4,
+    elevation: 6,
     zIndex: 10,
-  },
-
-  // Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-  },
-  modalItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-    borderBottomColor: "#eee",
-    borderBottomWidth: 1,
   },
 
   // Empty
   emptyRow: { alignItems: "center", marginTop: 20 },
   emptyText: { color: "#999", fontSize: 14, fontStyle: "italic" },
-
   // Pagination
   pagination: {
     paddingHorizontal: 16,
@@ -486,7 +395,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 74,
+    marginBottom: 0,
+    marginRight: 77,
   },
   pageMeta: { color: "#475569", fontSize: 12 },
   pageBtn: {

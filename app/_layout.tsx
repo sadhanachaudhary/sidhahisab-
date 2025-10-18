@@ -1,3 +1,6 @@
+import { CustomersProvider } from '@/context/CustomersContext';
+import { OrdersProvider } from '@/context/OrdersContext';
+import { ProductsProvider } from '@/context/ProductsContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
@@ -42,6 +45,9 @@ export default function RootLayout() {
   }
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <ProductsProvider>
+          <CustomersProvider>
+            <OrdersProvider>
       <Stack>
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -56,6 +62,9 @@ export default function RootLayout() {
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="auto" />
+      </OrdersProvider>
+      </CustomersProvider>
+      </ProductsProvider>
     </ThemeProvider>
   );
 }

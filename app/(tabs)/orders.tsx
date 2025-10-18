@@ -1,5 +1,7 @@
+import OrderCardSkeleton from "@/components/OrderCardSkeleton";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
+import { useOrders } from "@/context/OrdersContext";
 import orderService from "@/services/orderService";
 import { getSelectedTenant } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
@@ -8,18 +10,15 @@ import { useFocusEffect } from "@react-navigation/native";
 import * as Print from "expo-print";
 import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
-  Modal,
   Platform,
-  Pressable,
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 /* =========================
@@ -122,70 +121,16 @@ const paymentChip = (s?: string | null) => {
 
 export default function Orders() {
   const router = useRouter();
+  const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, deleteOrder } = useOrders();
 
-  const [orders, setOrders] = useState<APIOrder[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageCount, setPageCount] = useState(1);
-  const [rowCount, setRowCount] = useState(0);
+  useEffect(() => {
+    fetchOrders(1, search);
+  }, [search]);
 
-  const fetchOrders = useCallback(async (pageNum = 1) => {
-    try {
-      setLoading(true);
-      const tenantId = await getSelectedTenant();
-      console.log(tenantId.TenantID);
-      // const filterdata = {
-      //   columns: "*",
-      //   pageNumber: pageNum,
-      //   pageSize: 50,
-      //   sortData: "", 
-      //   additionalWhere: "",
-      //   searchParams: "[]",
-      //   tableName: "",
-      //   sortBy: "DESC",
-      //   qID: 0,
-      // };
-      const sss = {
-        "columns": "*",
-        "pageNumber": 1,
-        "pageSize": 10,
-        "sortData": "",
-        "additionalWhere": "",
-        "searchParams": "[]",
-        "tableName": "",
-        "sortBy": "ASC",
-        "qID": 0
-      }
-      const res = await orderService.getOrdersInfo(sss, tenantId.TenantID);
-      const data: OrdersResponse = res?.data ?? {
-        results: [],
-        currentPage: 1,
-        pageCount: 1,
-        pageSize: 10,
-        rowCount: 0,
-      };
-
-      setOrders(data.results || []);
-      setPage(data.currentPage || 1);
-      setPageCount(data.pageCount || 1);
-      setRowCount(data.rowCount || (data.results?.length ?? 0));
-    } catch (e) {
-      console.error("getOrdersInfo error", e);
-      Alert.alert("Error", "Failed to load orders");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    React.useCallback(() => {
-      fetchOrders(1);
-    }, [fetchOrders])
-  );
-
+  // client-side filtered view is not required now — server returns filtered results
   const filtered = useMemo(() => {
+    // If you still want a client-side quick search fallback:
     const q = search.trim().toLowerCase();
     if (!q) return orders;
     return orders.filter((o) => {
@@ -199,66 +144,27 @@ export default function Orders() {
     try {
       console.log("Deleting order:", orderId);
       await orderService.deleteOrder(orderId);
-      await fetchOrders(page); // refresh current page
+      // refresh current page and preserve search
+      await fetchOrders(page, search);
     } catch (e) {
       console.error("Delete error:", e);
       Alert.alert("Error", "Failed to delete order");
     }
   };
 
-  // const handlePrintInvoice = async (order: APIOrder) => {
-  //   // Parse first item if present
-  //   const items = safeParse<Array<any>>(order.OrderDetails, []);
-  //   const first = items?.[0];
-  //   const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
-  //   const qty = Number(first?.Quantity ?? 1);
-  //   const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
-
-  //   const html = buildInvoiceHTML({
-  //     orderId: order.OrderId,
-  //     orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
-  //     customer: order.CustomerName || `#${order.CustomerId || "-"}`,
-  //     date: formatDate(order.OrderDate),
-  //     status: order.Status || "-",
-  //     paymentStatus: order.PaymentStatus || "-",
-  //     line: lineName,
-  //     qty,
-  //     total: amount.toFixed(2),
-  //   });
-
-  //   try {
-  //     if (Platform.OS === "ios") {
-  //       await Print.printAsync({ html });
-  //     } else {
-  //       const { uri } = await Print.printToFileAsync({ html });
-  //       if (await Sharing.isAvailableAsync()) {
-  //         await Sharing.shareAsync(uri, {
-  //           mimeType: "application/pdf",
-  //           dialogTitle: `Invoice ${order.OrderNumber || order.OrderId}`,
-  //         });
-  //       }
-  //     }
-  //   } catch (e) {
-  //     console.error("Print error:", e);
-  //   }
-  // };
-
-
   const wrapHtmlIfNeeded = (raw: string) => {
     const isFullDoc = /<html[\s\S]*<\/html>/i.test(raw);
     if (isFullDoc) return raw;
-    // Server often returns a fragment (starts with <meta> / <style> + <div>…)
     return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
-${"" /* keep head minimal; the fragment already carries styles/meta */}
 </head>
 <body>${raw}</body>
 </html>`;
   };
 
-  const safeParse = <T,>(v: any, d: T): T => {
+  const safeParseLocal = <T,>(v: any, d: T): T => {
     if (!v) return d;
     if (typeof v === "string") {
       try { return JSON.parse(v) as T; } catch { return d; }
@@ -266,15 +172,13 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
     return v as T;
   };
 
-  const formatDate = (iso?: string | null) => {
+  const formatDateLocal = (iso?: string | null) => {
     if (!iso) return "-";
     const d = new Date(iso);
     return isNaN(d.getTime())
       ? iso
       : `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   };
-
-
 
   const handlePrintInvoice = async (order: APIOrder) => {
     try {
@@ -304,7 +208,7 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
     }
 
     // 2) Fallback to your local HTML (keeps your current behavior)
-    const items = safeParse<Array<any>>(order.OrderDetails, []);
+    const items = safeParseLocal<Array<any>>(order.OrderDetails, []);
     const first = items?.[0];
     const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
     const qty = Number(first?.Quantity ?? 1);
@@ -314,7 +218,7 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
       orderId: order.OrderId,
       orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
       customer: order.CustomerName || `#${order.CustomerId || "-"}`,
-      date: formatDate(order.OrderDate),
+      date: formatDateLocal(order.OrderDate),
       status: order.Status || "-",
       paymentStatus: order.PaymentStatus || "-",
       line: lineName,
@@ -342,7 +246,7 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
   const renderItem = ({ item }: { item: APIOrder }) => {
     const sChip = statusChip(item.Status);
     const pChip = paymentChip(item.PaymentStatus);
-    const orderItems = safeParse<Array<any>>(item.OrderDetails, []);
+    const orderItems = safeParseLocal<Array<any>>(item.OrderDetails, []);
     const itemCount = orderItems?.length ? orderItems.length : undefined;
 
     return (
@@ -354,10 +258,6 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
           })
         }
       >
-
-
-
-
         <View style={styles.card}>
           {/* Row 1: left info + right chips */}
           <View style={styles.rowTop}>
@@ -370,7 +270,6 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
               </RnText>
             </View>
             <View style={styles.chipsWrap}>
-
               <View style={[styles.chip, { backgroundColor: pChip.bg }]}>
                 <RnText style={[styles.chipText, { color: pChip.fg }]}>{pChip.text}</RnText>
               </View>
@@ -391,7 +290,6 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
               </View>
             )}
             <View style={styles.metaItem}>
-              {/* <MaterialIcons name="attach-money" size={14} color="#64748b" /> */}
               <RnText style={[styles.metaText, { fontWeight: "700" }]}>
                 {money(item.GrandTotal ?? item.TotalAmount)}
               </RnText>
@@ -414,34 +312,33 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
               <RnText style={styles.actionText}>View Invoice</RnText>
             </TouchableOpacity>
 
-
-
             <TouchableOpacity style={styles.actionBtn} onPress={() => handlePrintInvoice(item)}>
               <MaterialIcons name="print" size={18} color="#333" />
               <RnText style={styles.actionText}>Print Invoice</RnText>
             </TouchableOpacity>
-
-            {/* NEW: Edit */}
 
             <View style={styles.chipsWrap}>
               <TouchableOpacity
                 style={[styles.chip, { backgroundColor: sChip.bg }]}
                 onPress={() => handlePrintInvoice(item)}
               >
-                {/* <MaterialIcons name="edit" size={18} color={Colors.light.primary} /> */}
                 <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Share</RnText>
               </TouchableOpacity>
 
               <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
-                {/* <MaterialIcons name="delete" size={18} color="#e53935" /> */}
                 <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
               </TouchableOpacity>
             </View>
           </View>
-
         </View>
       </TouchableOpacity>
     );
+  };
+
+  // Server-side immediate search handler (no debounce)
+  const onSearchChange = (text: string) => {
+    setSearch(text);
+    fetchOrders(1, text);
   };
 
   return (
@@ -453,29 +350,28 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
-      {/* <ScrollContainer> */}
-      {/* <AppHeader /> */}
-
       {/* Controls */}
       <View style={styles.controls}>
         <View style={styles.searchRow}>
           <TextInput
             placeholder="Search by Customer or Order Number..."
             value={search}
-            onChangeText={setSearch}
+            onChangeText={onSearchChange}
             style={styles.searchInput}
           />
-
         </View>
       </View>
       {loading ? (
-        <View style={{ paddingTop: 20 }}>
-          <ActivityIndicator />
+
+        <View>
+          {[...Array(5)].map((_, i) => (
+            <OrderCardSkeleton key={i} />
+          ))}
         </View>
       ) : (
         <>
           <FlatList
-            data={filtered}
+            data={orders} // server-returned (already filtered)
             keyExtractor={(item) => String(item.OrderId)}
             renderItem={renderItem}
             contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
@@ -494,14 +390,14 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
             <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity
                 disabled={page <= 1}
-                onPress={() => fetchOrders(page - 1)}
+                onPress={() => fetchOrders(page - 1, search)}
                 style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Prev</RnText>
               </TouchableOpacity>
               <TouchableOpacity
                 disabled={page >= pageCount}
-                onPress={() => fetchOrders(page + 1)}
+                onPress={() => fetchOrders(page + 1, search)}
                 style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Next</RnText>
@@ -510,7 +406,6 @@ ${"" /* keep head minimal; the fragment already carries styles/meta */}
           </View>
         </>
       )}
-
     </View>
   );
 }
@@ -590,30 +485,36 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   searchInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginHorizontal: 8
+    borderColor: "#d1d5db",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: "#f9fafb",
+    fontSize: 14,
+    color: "#111827",
+    shadowColor: "#000",
+    shadowOpacity: 0.03,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 1,
   },
   searchBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#007bff",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.primary,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 6,
+    borderRadius: 8,
     gap: 6,
   },
-  btnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
-
+  searchBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   noDataContainer: { alignItems: "center", justifyContent: "center", padding: 40 },
   noDataText: { fontSize: 14, color: "#999" },
 
   floatingButton: {
     position: "absolute",
-    bottom: 20,
+    bottom: 16,
     right: 20,
     backgroundColor: Colors.light.primary,
     width: 60,
@@ -634,14 +535,14 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
     marginBottom: 12,
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "#eee",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 2,
   },
 
   rowTop: {
@@ -712,7 +613,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 74,
+    marginRight: 77,
+    marginBottom: 0,
   },
   pageMeta: { color: "#475569", fontSize: 12 },
   pageBtn: {

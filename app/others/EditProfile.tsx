@@ -6,7 +6,7 @@ import tenentService from "@/services/tenentService";
 import { useFocusEffect } from "@react-navigation/native";
 import { useNavigation, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 
 type TenantForm = {
     // profile
@@ -303,8 +303,7 @@ export default function EditProfile() {
                         <Input label="GST No" value={form.gstNo} onChangeText={(t) => setVal("gstNo", t)} />
                     </Row>
                 </Card>
-
-                <TouchableOpacity style={[styles.saveBtn, !canSave && { opacity: 0.6 }]} onPress={handleSave} disabled={!canSave}>
+                <TouchableOpacity style={[styles.saveBtn, !canSave && { opacity: 0.6 }]} onPress={handleSave} >
                     {saving ? <ActivityIndicator color="#fff" /> : <RnText style={styles.saveText}>Save Changes</RnText>}
                 </TouchableOpacity>
             </View>

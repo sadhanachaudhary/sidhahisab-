@@ -1,13 +1,15 @@
 // screens/AddProductFormScreen.tsx
+import { OrderForSkeletonList } from "@/components/OrderFormSkelton";
 import ScrollContainer from "@/components/RnScrollContainer";
 import CustomDropdown from "@/components/ui/CustomDropdown";
 import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
+import { useProducts } from "@/context/ProductsContext"; // <-- new
 import inventoryService from "@/services/inventoryService";
 import { getSelectedTenant } from "@/services/TenantService";
 import Checkbox from "expo-checkbox";
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -41,6 +43,9 @@ export default function AddProductFormScreen() {
   const { productId } = useLocalSearchParams();
   const isEdit = !!productId;
 
+  // context
+  const { pushProduct, updateProduct, forceRefresh } = useProducts();
+
   const [unitsList, setUnitsList] = useState<Unit[]>([]);
   const [categoriesList, setCategoriesList] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
@@ -62,16 +67,129 @@ export default function AddProductFormScreen() {
 
   const handleChange = (key: keyof typeof form, value: any) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  // ------- validation -------
+  const validate = (): boolean => {
+    const next: Errors = {};
+    if (!form.Name.trim()) next.Name = "Product name is required";
+    if (!form.Price || Number.isNaN(form.Price) || form.Price < 0) next.Price = "Enter a valid price";
+    if (!form.Quantity || Number.isNaN(form.Quantity) || form.Quantity < 0)
+      next.Quantity = "Enter a valid quantity";
+    if (!form.CategoryId) next.CategoryId = "Choose a category";
+    if (!form.MainUnit) next.MainUnit = "Choose a unit";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSave = useCallback(async () => {
+    // run validation first
+    if (!validate()) return;
+
+    try {
+      setLoading(true);
+      const tenant = await getSelectedTenant();
+      const tenantId = tenant?.TenantID;
+
+      const fd = new FormData();
+      fd.append("CategoryId", String(form.CategoryId || 0));
+      fd.append("Description", form.Description || "");
+      fd.append("MainUnit", String(form.MainUnit || 0));
+      fd.append("Name", form.Name.trim());
+      fd.append("Price", String(form.Price || 0));
+      fd.append("Quantity", String(form.Quantity || 0));
+      if (typeof form.TaxIds === "number" && form.TaxIds > 0) {
+        fd.append("TaxIds", String(form.TaxIds));
+      }
+      fd.append("hsnCode", form.hsnCode || "");
+      fd.append("isActive", form.isActive ? "true" : "false");
+
+      if (isEdit) {
+        const res = await inventoryService.updateProduct(tenantId, String(productId), fd);
+
+        // If API returns the updated product object, patch cache. Otherwise force a refresh.
+        const payload = res?.data;
+        // try to extract updated item - many APIs return { result: { ... } } or similar
+        const updatedItem =
+          payload?.result ?? payload?.data ?? payload?.updated ?? payload ?? null;
+
+        if (updatedItem && typeof updatedItem === "object" && updatedItem.Product_Id) {
+          updateProduct(Number(updatedItem.Product_Id), updatedItem);
+        } else if (updatedItem && updatedItem.ProductId) {
+          // try alternate id key
+          updateProduct(Number(updatedItem.ProductId), updatedItem);
+        } else {
+          // fallback: refresh full list
+          await forceRefresh();
+        }
+
+        Alert.alert("Success", "Product updated successfully!");
+      } else {
+        const res = await inventoryService.createProduct(tenantId, fd);
+
+        // Try to obtain created product from response
+        const payload = res?.data;
+        const created =
+          payload?.result ?? payload?.data ?? payload?.created ?? payload ?? null;
+
+        if (created && typeof created === "object") {
+          // attempts to detect id fields
+          const id = created.Product_Id ?? created.ProductId ?? created.id ?? created.ID;
+          if (id) {
+            // normalize minimal product shape for immediate UI
+            const newProduct = {
+              Product_Id: Number(id),
+              Product_Name: created.Product_Name ?? created.Name ?? form.Name,
+              Product_Price: created.Product_Price ?? created.Price ?? form.Price,
+              Product_Description: created.Product_Description ?? created.Description ?? form.Description,
+              Product_IsActive: created.Product_IsActive ?? created.isActive ?? form.isActive,
+              HSNCode: created.HSNCode ?? created.hsnCode ?? form.hsnCode,
+              UnitName: created.UnitName ?? undefined,
+              Inventory_Quantity: created.Inventory_Quantity ?? created.Quantity ?? form.Quantity,
+              ImagePath: created.ImagePath ?? undefined,
+              Category_Name: created.Category_Name ?? undefined,
+            } as any;
+            pushProduct(newProduct);
+          } else {
+            // if response doesn't include id, fallback to forcing refresh
+            await forceRefresh();
+          }
+        } else {
+          // fallback: reload list
+          await forceRefresh();
+        }
+
+        Alert.alert("Success", "Product created successfully!");
+      }
+
+      // go back
+      // @ts-ignore
+      navigation.goBack();
+    } catch (error: any) {
+      console.error("Error saving product:", error?.response?.data || error?.message);
+      Alert.alert("Error", error?.response?.data?.message || "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    form, // depends on form values used to build FormData
+    isEdit,
+    navigation,
+    productId,
+    pushProduct,
+    updateProduct,
+    forceRefresh,
+  ]);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: isEdit ? "Update Product" : "Add New Product",
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
       headerRight: () => (
-        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
+        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18 }}>
           <TouchableOpacity
             onPress={handleSave}
-           //disabled={loading}
+            disabled={loading}
             style={{
               width: '100%',
               marginRight: 12,
@@ -80,7 +198,6 @@ export default function AddProductFormScreen() {
               paddingVertical: 8,
               borderRadius: 18,
               opacity: loading ? 0.7 : 1,
-
             }}
             activeOpacity={0.85}
           >
@@ -95,14 +212,13 @@ export default function AddProductFormScreen() {
         </View>
       ),
     });
-  }, [navigation, isEdit]);
+  }, [navigation, isEdit, handleSave, loading]);
 
   // Units & Categories
   useEffect(() => {
     (async () => {
       try {
         const tenantId = await getSelectedTenant();
-        console.log(tenantId.TenantID);
         setLoading(true);
         const [u, c] = await Promise.all([
           inventoryService.getAllUnits(tenantId.TenantID),
@@ -178,87 +294,27 @@ export default function AddProductFormScreen() {
     })();
   }, [isEdit, productId]);
 
-  // ------- validation -------
-  const validate = (): boolean => {
-    const next: Errors = {};
-    if (!form.Name.trim()) next.Name = "Product name is required";
-    if (!form.Price || Number.isNaN(form.Price) || form.Price < 0) next.Price = "Enter a valid price";
-    if (!form.Quantity || Number.isNaN(form.Quantity) || form.Quantity < 0)
-      next.Quantity = "Enter a valid quantity";
-    if (!form.CategoryId) next.CategoryId = "Choose a category";
-    if (!form.MainUnit) next.MainUnit = "Choose a unit";
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
-
   // Steppers
   const incQty = () => handleChange("Quantity", (Number(form.Quantity) || 0) + 1);
   const decQty = () => handleChange("Quantity", Math.max(0, (Number(form.Quantity) || 0) - 1));
   const incPrice = () => handleChange("Price", +(Number(form.Price) + 1).toFixed(2));
   const decPrice = () => handleChange("Price", Math.max(0, +(Number(form.Price) - 1).toFixed(2)));
 
-  // Save
-  const handleSave = async () => {
-    if (!validate()) return;
-
-    try {
-      setLoading(true);
-      const tenant = await getSelectedTenant();
-      const tenantId = tenant?.TenantID;
-
-      const fd = new FormData();
-      fd.append("CategoryId", String(form.CategoryId || 0));
-      fd.append("Description", form.Description || "");
-      fd.append("MainUnit", String(form.MainUnit || 0));
-      fd.append("Name", form.Name.trim());
-      fd.append("Price", String(form.Price || 0));
-      fd.append("Quantity", String(form.Quantity || 0));
-      if (typeof form.TaxIds === "number" && form.TaxIds > 0) {
-        fd.append("TaxIds", String(form.TaxIds));
-      }
-      fd.append("hsnCode", form.hsnCode || "");
-      fd.append("isActive", form.isActive ? "true" : "false");
-
-      if (isEdit) {
-        await inventoryService.updateProduct(tenantId, String(productId), fd);
-        Alert.alert("Success", "Product updated successfully!");
-      } else {
-        await inventoryService.createProduct(tenantId, fd);
-        Alert.alert("Success", "Product created successfully!");
-      }
-      // @ts-ignore
-      navigation.goBack();
-    } catch (error: any) {
-      console.error("Error saving product:", error?.response?.data || error?.message);
-      Alert.alert("Error", error?.response?.data?.message || "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReset = () =>
-    setForm({
-      Name: "",
-      Price: 0,
-      CategoryId: 0,
-      Description: "",
-      Quantity: 0,
-      MainUnit: 0,
-      hsnCode: "",
-      isActive: false,
-      TaxIds: undefined,
-    });
-
   const disabled = useMemo(() => loading || prefilling, [loading, prefilling]);
+  
+if (loading || prefilling) {
+  return (
+    <View>
+      <OrderForSkeletonList count={10} />
+    </View>
+  );
+}
+
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollContainer>
-        {(loading || prefilling) && (
-          <View style={styles.loaderOverlay}>
-            <ActivityIndicator size="large" color={Colors.light.primary} />
-          </View>
-        )}
+
 
         <View style={styles.container}>
           <Field
@@ -312,7 +368,6 @@ export default function AddProductFormScreen() {
                 handleChange("Price", t ? Math.max(0, parseFloat(t.replace(/[^0-9.]/g, "")) || 0) : 0)
               }
               style={[styles.input, { flex: 1 }]}
-            // editable={!disabled}
             />
             <TouchableOpacity onPress={incPrice} style={styles.stepBtn} disabled={disabled}>
               <Text style={styles.stepText}>+</Text>
@@ -335,7 +390,6 @@ export default function AddProductFormScreen() {
                 handleChange("Quantity", t ? Math.max(0, parseInt(t.replace(/[^0-9]/g, "")) || 0) : 0)
               }
               style={[styles.input, { flex: 1 }]}
-            // editable={!disabled}
             />
             <TouchableOpacity onPress={incQty} style={styles.stepBtn} disabled={disabled}>
               <Text style={styles.stepText}>+</Text>
@@ -343,7 +397,6 @@ export default function AddProductFormScreen() {
           </View>
           {errors.Quantity ? <Text style={styles.errorText}>{errors.Quantity}</Text> : null}
           <View style={{ height: 8 }} />
-
 
           {/* Description */}
           <View style={{ height: 8 }} />
@@ -354,7 +407,6 @@ export default function AddProductFormScreen() {
             onChangeText={(t) => handleChange("Description", t)}
             multiline
             style={styles.input}
-          // editable={!disabled}
           />
           <View style={{ height: 18 }} />
 
@@ -380,11 +432,9 @@ export default function AddProductFormScreen() {
             </Text>
           </TouchableOpacity>
 
-
           <View style={{ height: 18 }} />
           {/* Actions */}
           <View style={styles.footerRow}>
-
             <TouchableOpacity
               style={[styles.saveBtn, disabled && { opacity: 0.7 }]}
               onPress={handleSave}
@@ -416,7 +466,6 @@ function Field({
       <Text style={styles.label}>{label}</Text>
       <CustomInput
         {...rest}
-        // editable={!disabled}
         style={[styles.input, !!error && { borderColor: "#ef4444" }, rest.style]}
       />
       {!!error && <Text style={styles.errorText}>{error}</Text>}
@@ -497,3 +546,4 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
 });
+

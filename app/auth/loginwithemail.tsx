@@ -1,4 +1,4 @@
-import RnText from '@/components/RnText';
+import TenantModal from '@/components/TenantModal';
 import authService from '@/services/authService';
 import { saveTenants, setSelectedTenant, setUserEmail, setUserId, setUserNames } from '@/services/TenantService';
 import { FontAwesome, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -9,14 +9,13 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 
 const LoginWithEmail = () => {
@@ -185,109 +184,25 @@ const LoginWithEmail = () => {
             </TouchableOpacity>
           </View>
         </View>
-        <Modal
+        <TenantModal
           visible={tenantModalVisible}
-          animationType="slide"
-          transparent
-        >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: "rgba(0,0,0,0.5)",
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <View
-              style={{
-                backgroundColor: "#fff",
-                padding: 20,
-                borderRadius: 10,
-                width: "90%",
-              }}
-            >
-              <RnText
-                style={{ fontSize: 18, fontWeight: "bold", marginBottom: 16, textAlign: "center" }}
-              >
-                Select Tenant
-              </RnText>
+          tenants={tenantList}
+          onClose={() => setTenantModalVisible(false)}
+          onSelect={async (t) => {
+            try {
+              await setSelectedTenant(t);
+            } catch (err) {
+              console.error("Error selecting tenant:", err);
+            } finally {
+              // small delay for UX parity with your previous flow
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              router.dismissAll();
+              router.push("/(tabs)/home");
+              setTenantModalVisible(false);
+            }
+          }}
+        />
 
-              {/* SAFER TENANT GRID */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  justifyContent: "space-between",
-                }}
-              >
-                {tenantList.map((raw: RawTenant, index: number) => {
-                  const t = normalizeTenant(raw);
-                  const key = String(t.TenantID ?? index);
-
-                  return (
-                    <TouchableOpacity
-                      key={key}
-                      style={{
-                        width: "45%",
-                        backgroundColor: "#f9f9f9",
-                        padding: 12,
-                        borderRadius: 10,
-                        marginBottom: 16,
-                        alignItems: "center",
-                        shadowColor: "#000",
-                        shadowOpacity: 0.1,
-                        shadowRadius: 4,
-                        elevation: 2,
-                      }}
-                      activeOpacity={0.85}
-                      onPress={async () => {
-                        try {
-                          // Always store the full, normalized object
-                          await setSelectedTenant(t);
-                        } catch (error) {
-                          console.error("Error selecting tenant:", error);
-                        } finally {
-                          await new Promise((resolve) => setTimeout(resolve, 1000));
-                          router.dismissAll();
-                          router.push("/(tabs)/home");
-                          setTenantModalVisible(false);
-                        }
-                      }}
-                    >
-                      {/* Avatar */}
-                      <View
-                        style={{
-                          width: 60,
-                          height: 60,
-                          borderRadius: 30,
-                          backgroundColor: "#ddd",
-                          marginBottom: 10,
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                        <RnText style={{ fontSize: 20, fontWeight: "bold", color: "#555" }}>
-                          {initials(t.Name)}
-                        </RnText>
-                      </View>
-
-                      {/* Name */}
-                      <RnText style={{ fontSize: 16, fontWeight: "600", textAlign: "center" }}>
-                        {t?.Name || "—"}
-                      </RnText>
-
-                      {/* Role */}
-                      <RnText style={{ fontSize: 14, color: "#666", marginTop: 4 }}>
-                        {t?.Role || ""}
-                      </RnText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-            </View>
-          </View>
-        </Modal>
       </ScrollView>
     </KeyboardAvoidingView>
   );

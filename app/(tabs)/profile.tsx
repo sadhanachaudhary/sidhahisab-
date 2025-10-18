@@ -1,3 +1,4 @@
+import ProfileSkeleton from "@/components/ProfileSkeleton";
 import ScrollContainer from "@/components/RnScrollContainer";
 import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
@@ -166,6 +167,7 @@ export default function Profile() {
 
   return (
     <ScrollContainer>
+      {loadingProfile ? <ProfileSkeleton /> : (
       <View style={styles.container}>
         {/* <AppHeader /> */}
         {/* HERO / HEADER */}
@@ -248,12 +250,9 @@ export default function Profile() {
           <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
         </TouchableOpacity>
         {/* Loading overlay for profile fetch */}
-        {loadingProfile && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color={Colors.light.primary} />
-          </View>
-        )}
+     
       </View>
+      )}
     </ScrollContainer>
   );
 }

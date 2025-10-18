@@ -1,12 +1,14 @@
 // screens/AddCustomerFormScreen.tsx
+import { OrderForSkeletonList } from '@/components/OrderFormSkelton';
 import ScrollContainer from '@/components/RnScrollContainer';
 import CustomInput from '@/components/ui/CustomInput';
 import { Colors } from '@/constants/Colors';
+import { useCustomers } from '@/context/CustomersContext';
 import inventoryService from '@/services/inventoryService';
 import { getSelectedTenant } from '@/services/TenantService';
 import Checkbox from 'expo-checkbox';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -26,7 +28,7 @@ type Errors = Partial<Record<
 export default function AddCustomerFormScreen() {
   const navigation = useNavigation();
   const { id } = useLocalSearchParams();
-
+const { push, update, forceRefresh } = useCustomers();
   // form state
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,17 +46,134 @@ export default function AddCustomerFormScreen() {
   const [initializing, setInitializing] = useState(false); // first fetch
   const [errors, setErrors] = useState<Errors>({});
 
+  // ===== Helpers =====
+  const validate = useCallback((): boolean => {
+    const next: Errors = {};
+    if (!customerName.trim()) next.customerName = 'Customer name is required';
+    if (!phone.trim()) next.phone = 'Phone is required';
+    else if (!/^[0-9+\-\s()]{7,15}$/.test(phone.trim())) next.phone = 'Enter a valid phone';
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) next.email = 'Enter a valid email';
+    if (!address.trim()) next.address = 'Address is required';
+    if (!billingAddress.trim()) next.billingAddress = 'Billing address is required';
+    if (!shippingAddress.trim()) next.shippingAddress = 'Shipping address is required';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }, [customerName, phone, email, address, billingAddress, shippingAddress]);
+
+  // ===== Save (stable) =====
+  const handleSave = useCallback(async () => {
+    if (!validate()) return;
+
+    try {
+      setLoading(true);
+
+      const formData: any = new FormData();
+      formData.append('Name', customerName.trim());
+      formData.append('Phone', phone.trim());
+      formData.append('Address', address.trim());
+      formData.append('Email', email.trim());
+      formData.append('GST', gst.trim());
+      formData.append('BillingAddress', billingAddress.trim());
+      formData.append('ShippingAddress', shippingAddress.trim());
+      formData.append('IsActive', isActive ? 'true' : 'false');
+
+      // optional/extras
+      formData.append('CustomerType', 'gt');
+      formData.append('ImageURL', 'dummy.png');
+      formData.append('UploadDocument', 'doc.pdf');
+      formData.append('DomainName', 'example.com');
+
+      const tenantId = await getSelectedTenant();
+      if (!tenantId?.TenantID) throw new Error('Missing tenant');
+
+      if (id) {
+        // Update existing customer
+        const res = await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
+        const payload = res?.data ?? {};
+
+        // Attempt to extract updated customer
+        const updatedCustomer = payload?.result ?? payload?.data ?? payload ?? null;
+
+        if (updatedCustomer && typeof updatedCustomer === 'object' && updatedCustomer.CustomerId) {
+          update(Number(updatedCustomer.CustomerId), updatedCustomer); // update context
+        } else {
+          await forceRefresh(); // fallback if id not found
+        }
+
+        Alert.alert('Success', 'Customer updated successfully!');
+      } else {
+        // Create new customer
+        const res = await inventoryService.createCustomer(formData, tenantId.TenantID);
+        const payload = res?.data ?? {};
+
+        const createdCustomer = payload?.result ?? payload?.data ?? payload ?? null;
+
+        if (createdCustomer && typeof createdCustomer === 'object') {
+          const customerId =
+            createdCustomer.CustomerId ??
+            createdCustomer.ID ??
+            createdCustomer.id;
+
+          if (customerId) {
+            // normalize minimal shape for context
+            const newCustomer = {
+              CustomerId: Number(customerId),
+              Name: createdCustomer.Name ?? createdCustomer.CustomerName ?? customerName,
+              Phone: createdCustomer.Phone ?? phone,
+              Address: createdCustomer.Address ?? address,
+              Email: createdCustomer.Email ?? email,
+              GST: createdCustomer.GST ?? gst,
+              BillingAddress: createdCustomer.BillingAddress ?? billingAddress,
+              ShippingAddress: createdCustomer.ShippingAddress ?? shippingAddress,
+              IsActive: createdCustomer.IsActive ?? isActive,
+            };
+            push(newCustomer); // add to context
+          } else {
+            await forceRefresh(); // fallback
+          }
+        } else {
+          await forceRefresh(); // fallback
+        }
+
+        Alert.alert('Success', 'Customer created successfully!');
+      }
+
+      navigation.goBack();
+    } catch (error: any) {
+      console.error('Error saving customer:', error?.response?.data || error?.message);
+      Alert.alert('Error', error?.response?.data?.message || 'Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    id,
+    validate,
+    customerName,
+    phone,
+    address,
+    email,
+    gst,
+    billingAddress,
+    shippingAddress,
+    isActive,
+    navigation,
+    push,
+    update,
+    forceRefresh,
+  ]);
+
+
+  // Put header setup AFTER handleSave is defined and include handleSave + loading in deps
   useLayoutEffect(() => {
     navigation.setOptions({
       title: id ? 'Edit Customer' : 'Add Customer',
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
-
       headerRight: () => (
         <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
           <TouchableOpacity
             onPress={handleSave}
-            //disabled={loading}
+            disabled={loading}
             style={{
               width: '100%',
               marginRight: 12,
@@ -63,7 +182,6 @@ export default function AddCustomerFormScreen() {
               paddingVertical: 8,
               borderRadius: 18,
               opacity: loading ? 0.7 : 1,
-
             }}
             activeOpacity={0.85}
           >
@@ -78,21 +196,7 @@ export default function AddCustomerFormScreen() {
         </View>
       ),
     });
-  }, [navigation, id]);
-
-  // ===== Helpers =====
-  const validate = (): boolean => {
-    const next: Errors = {};
-    if (!customerName.trim()) next.customerName = 'Customer name is required';
-    if (!phone.trim()) next.phone = 'Phone is required';
-    else if (!/^[0-9+\-\s()]{7,15}$/.test(phone.trim())) next.phone = 'Enter a valid phone';
-    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) next.email = 'Enter a valid email';
-    if (!address.trim()) next.address = 'Address is required';
-    if (!billingAddress.trim()) next.billingAddress = 'Billing address is required';
-    if (!shippingAddress.trim()) next.shippingAddress = 'Shipping address is required';
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
+  }, [navigation, id, handleSave, loading]);
 
   // auto-copy: address -> billing
   useEffect(() => {
@@ -105,11 +209,12 @@ export default function AddCustomerFormScreen() {
   }, [billingAddress, sameAsBilling]);
 
   // ===== Fetch for edit =====
-  const fetchCustomer = async () => {
+  const fetchCustomer = useCallback(async () => {
+    if (!id) return;
     try {
       setInitializing(true);
       const tenantId = await getSelectedTenant();
-      console.log(tenantId.TenantID);
+      if (!tenantId?.TenantID) throw new Error('Missing tenant');
       const response = await inventoryService.getCustomerById(id as string, tenantId.TenantID);
       const data = response?.data ?? {};
 
@@ -135,82 +240,27 @@ export default function AddCustomerFormScreen() {
     } finally {
       setInitializing(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     if (id) fetchCustomer();
-  }, [id]);
-
-  // ===== Save =====
-  const handleSave = async () => {
-    if (!validate()) return;
-
-    try {
-      setLoading(true);
-
-      const formData: any = new FormData();
-      formData.append('Name', customerName.trim());
-      formData.append('Phone', phone.trim());
-      formData.append('Address', address.trim());
-      formData.append('Email', email.trim());
-      formData.append('GST', gst.trim());
-      formData.append('BillingAddress', billingAddress.trim());
-      formData.append('ShippingAddress', shippingAddress.trim());
-      formData.append('IsActive', isActive ? 'true' : 'false');
-
-      // optional/extras — keep same as your original
-      formData.append('CustomerType', 'gt');
-      formData.append('ImageURL', 'dummy.png');
-      formData.append('UploadDocument', 'doc.pdf');
-      formData.append('DomainName', 'example.com');
-      const tenantId = await getSelectedTenant();
-      console.log(tenantId.TenantID);
-      if (id) {
-        await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
-        Alert.alert('Success', 'Customer updated successfully!');
-      } else {
-        await inventoryService.createCustomer(formData, tenantId.TenantID);
-        Alert.alert('Success', 'Customer created successfully!');
-      }
-      //@ts-ignore
-      navigation.goBack();
-    } catch (error: any) {
-      console.error('Error saving customer:', error?.response?.data || error?.message);
-      Alert.alert('Error', error?.response?.data?.message || 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReset = () => {
-    setCustomerName('');
-    setPhone('');
-    setAddress('');
-    setEmail('');
-    setGst('');
-    setBillingAddress('');
-    setShippingAddress('');
-    setSameAsAddress(false);
-    setSameAsBilling(false);
-    setIsActive(false);
-    setErrors({});
-  };
+  }, [id, fetchCustomer]);
 
   const disabled = useMemo(() => loading || initializing, [loading, initializing]);
+
+  // show skeleton only while initializing/loading
+  if (loading || initializing) {
+    return (
+      <View style={{ flex: 1 }}>
+        <OrderForSkeletonList count={10} />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollContainer>
-        {/* Full-screen Loader */}
-        {(loading || initializing) && (
-          <View style={styles.loaderOverlay}>
-            <ActivityIndicator size="large" color={Colors.light.primary} />
-          </View>
-        )}
-
         <View style={styles.container}>
-
-
           {/* Identity */}
           <Field
             label="Customer Name"
@@ -289,7 +339,6 @@ export default function AddCustomerFormScreen() {
                 Billing same as Address
               </Text>
             </TouchableOpacity>
-
           </View>
 
           <Field
@@ -334,7 +383,6 @@ export default function AddCustomerFormScreen() {
                 Shipping same as Billing
               </Text>
             </TouchableOpacity>
-
           </View>
 
           <Field
@@ -346,7 +394,7 @@ export default function AddCustomerFormScreen() {
             multiline
             editable={!sameAsBilling && !disabled}
           />
-          {/* </View> */}
+
           <View style={{ height: 8 }} />
           {/* Status */}
           <TouchableOpacity
@@ -371,14 +419,10 @@ export default function AddCustomerFormScreen() {
             </Text>
           </TouchableOpacity>
 
-
           <View style={{ height: 8 }} />
 
           {/* Footer buttons */}
           <View style={styles.footerRow}>
-            {/* <TouchableOpacity style={styles.resetBtn} onPress={handleReset} disabled={disabled}>
-              <Text style={styles.resetText}>Reset</Text>
-            </TouchableOpacity> */}
             <TouchableOpacity
               style={[styles.saveBtn, disabled && { opacity: 0.7 }]}
               onPress={handleSave}
@@ -416,7 +460,6 @@ function Field({
         {...rest}
         // editable={editable && !disabled}
         style={[
-          // styles.input,
           showError && { borderColor: '#ef4444', backgroundColor: '#fff' },
           rest.style,
         ]}

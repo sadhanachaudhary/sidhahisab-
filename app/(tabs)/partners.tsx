@@ -1,169 +1,85 @@
+import { CustomerSkeletonList } from '@/components/CustomerSkeleton';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
-import inventoryService from '@/services/inventoryService';
-import { getSelectedTenant } from '@/services/TenantService';
+import { useCustomers } from '@/context/CustomersContext';
 import { Entypo, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import React, { useEffect } from 'react';
+import { FlatList, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+
 type APICustomer = {
-  TotalDebit: number | null | undefined;
-  TotalCredit: number | null | undefined;
-  CreatedDate: string | null | undefined;
-  GST: any;
-  CurrentBalance: number;
+  TotalDebit?: number;
+  TotalCredit?: number;
+  CreatedDate?: string;
+  GST?: string;
+  CurrentBalance?: number;
   CustomerId: number;
-  CustomerName: string | null;
-  Email?: string | null;
-  Phone?: string | null;
-  Address?: string | null;
-  BillingAddress?: string | null;
-  ShippingAddress?: string | null;
-  ImageURL?: string | null;
-  IsDeleted?: boolean | null;
-  IsActive?: boolean | null;
-  CustomerType?: string | null;
+  CustomerName?: string;
+  Email?: string;
+  Phone?: string;
+  Address?: string;
+  BillingAddress?: string;
+  ShippingAddress?: string;
+  IsActive?: boolean;
 };
 
 type PagedResponse<T> = {
   results: T[];
   currentPage: number;
   pageCount: number;
-  pageSize: number;
   rowCount: number;
+  pageSize: number;
 };
 
 export default function Partners() {
   const router = useRouter();
+  const { items,
+    loading,
+    loadingInitial,
+    page,
+    pageCount,
+    rowCount,
+    pageSize,
+    search,
+    setSearch,
+    fetchCustomers,
+    deleteCustomer,
+    setItems,
+    push,
+    update,
+    remove,
+    refreshIfEmpty,
+    forceRefresh } = useCustomers();
 
-  const [search, setSearch] = useState('');
-  const [customers, setCustomers] = useState<APICustomer[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  // pagination
-  const [page, setPage] = useState(1);
-  const [pageCount, setPageCount] = useState(1);
-  const [rowCount, setRowCount] = useState(0);
-  const pageSize = 50;
+  useEffect(() => {
+    fetchCustomers(1, search);
+  }, [search]);
 
-
-  const featureActions = [
-    { title: 'Add New Customer', icon: 'add-shopping-cart' as const },
-    { title: 'Excel Template', icon: 'file-download' as const },
-    { title: 'Import Customers', icon: 'upload' as const },
-  ];
-
-  const fetchCustomers = useCallback(async (pageNumber: number) => {
-    try {
-      setLoading(true);
-
-      const tenantId = await getSelectedTenant();
-      console.log(tenantId.TenantID);
-
-      const filterData = {
-        columns: '*',
-        pageNumber,
-        pageSize,
-        sortData: '',
-        additionalWhere: "(IsDeleted LIKE '0')",
-        searchParams: '[]',
-        tableName: '',
-        sortBy: 'DESC',
-        qID: 0,
-      };
-
-      const res = await inventoryService.getCustomers(filterData, tenantId.TenantID);
-      const data: PagedResponse<APICustomer> = res?.data ?? {
-        results: [],
-        currentPage: pageNumber,
-        pageCount: 1,
-        pageSize,
-        rowCount: 0,
-      };
-
-      // Some backends return 0 for single-page; guard it
-      const pc = data.pageCount && data.pageCount > 0 ? data.pageCount : 1;
-
-      setCustomers(data.results ?? []);
-      setPage(data.currentPage ?? pageNumber);
-      setPageCount(pc);
-      setRowCount(data.rowCount ?? data.results?.length ?? 0);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    React.useCallback(() => {
-      fetchCustomers(1);
-    }, [fetchCustomers])
-  );
-  // Search within the current page
-  const filteredCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter((c) => {
-      const name = (c.CustomerName ?? '').toLowerCase();
-      const email = (c.Email ?? '').toLowerCase();
-      const phone = (c.Phone ?? '').toLowerCase();
-      return name.includes(q) || email.includes(q) || phone.includes(q);
-    });
-  }, [customers, search]);
-
-  const handleDelete = async (customerId: number) => {
-    Alert.alert('Delete Customer', 'Are you sure you want to delete this customer?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setLoading(true);
-            const tenantId = await getSelectedTenant();
-            console.log(tenantId.TenantID);
-            await inventoryService.deleteCustomer(String(customerId), tenantId.TenantID);
-            setCustomers((prev) => prev.filter((c) => c.CustomerId !== customerId));
-          } catch (error) {
-            console.error('Error deleting customer:', error);
-            Alert.alert('Error', 'Failed to delete customer.');
-          } finally {
-            setLoading(false);
-          }
-        },
-      },
-    ]);
+  const onSearchChange = (text: string) => {
+    setSearch(text);
+    fetchCustomers(1, text);
   };
 
+  // Delete customer
 
-  const fmtPhone = (p?: string | null) => (p?.trim() ? p : "0000000000");
-  const fmtEmail = (e?: string | null) => (e?.trim() ? e : "no@gmail.com");
-  const fmtDate = (iso?: string | null) => {
-    if (!iso) return "00:00:00";
+
+  // formatting helpers
+  const fmtPhone = (p?: string) => (p?.trim() ? p : '0000000000');
+  const fmtDate = (iso?: string) => {
+    if (!iso) return '00:00:00';
     const d = new Date(iso);
     return isNaN(d.getTime())
       ? iso
-      : `${d.toLocaleDateString()} · ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      : `${d.toLocaleDateString()} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   };
-  const money = (n?: number | null) => (Number.isFinite(Number(n)) ? `₹${Number(n).toFixed(2)}` : "₹0.00");
+  const money = (n?: number) => (Number.isFinite(Number(n)) ? `₹${Number(n).toFixed(2)}` : '₹0.00');
 
   const renderItem = ({ item }: { item: APICustomer }) => {
-    const initial = (item.CustomerName ?? "U").trim().charAt(0).toUpperCase();
+    const initial = (item.CustomerName ?? 'U').trim().charAt(0).toUpperCase();
     const inactive = item.IsActive === false;
     const balance = Number(item.CurrentBalance ?? 0);
-    const balanceColor = balance > 0 ? "#16a34a" : balance < 0 ? "#dc2626" : "#475569"; // +green / -red / 0 slate
+    const balanceColor = balance > 0 ? '#16a34a' : balance < 0 ? '#dc2626' : '#475569';
 
     return (
       <TouchableOpacity
@@ -171,60 +87,49 @@ export default function Partners() {
         activeOpacity={0.9}
         onPress={() =>
           router.push({
-            pathname: "/partners/customerDetails",
+            pathname: '/partners/customerDetails',
             params: { id: String(item.CustomerId) },
           })
         }
       >
-        {/* Left: Avatar */}
         <View style={[styles.avatar, { backgroundColor: Colors.light.primary }]}>
           <RnText style={styles.avatarText}>{initial}</RnText>
         </View>
-
-        {/* Middle: Info */}
         <View style={styles.infoCol}>
-          {/* Name + Type/Active badge row */}
           <View style={styles.nameRow}>
-            <RnText style={styles.customerName} numberOfLines={1} >
-              {item.CustomerName ?? "No  Name"}
+            <RnText style={styles.customerName} numberOfLines={1}>
+              {item.CustomerName ?? 'No Name'}
             </RnText>
           </View>
-
-          {/* Phone · Email */}
           <View style={styles.metaRow}>
             <Ionicons name="call-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
-            <RnText style={styles.metaText} numberOfLines={1}>{fmtPhone(item.Phone)}</RnText>
-
-            {/* <RnText style={styles.dot}>•</RnText>
-
-            <Ionicons name="mail-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
-            <RnText style={styles.metaText} numberOfLines={1}>{fmtEmail(item.Email)}</RnText> */}
+            <RnText style={styles.metaText} numberOfLines={1}>
+              {fmtPhone(item.Phone)}
+            </RnText>
           </View>
-
-
-
-          {/* Created date + GST (if present) */}
           <View style={styles.metaRow}>
             <Ionicons name="calendar-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
-            <RnText style={styles.metaText} numberOfLines={1}>{fmtDate(item.CreatedDate)}</RnText>
-
+            <RnText style={styles.metaText} numberOfLines={1}>
+              {fmtDate(item.CreatedDate)}
+            </RnText>
             {!!item.GST && (
               <>
                 <RnText style={styles.dot}>•</RnText>
                 <MaterialCommunityIcons name="calendar-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
-                <RnText style={styles.metaText} numberOfLines={1}>GST: {item.GST}</RnText>
+                <RnText style={styles.metaText} numberOfLines={1}>
+                  GST: {item.GST}
+                </RnText>
               </>
             )}
           </View>
-          {/* Address (single line) */}
           {!!item.Address && (
             <View style={styles.metaRow}>
               <Ionicons name="location-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
-              <RnText style={styles.metaText} numberOfLines={1}>{item.Address}</RnText>
+              <RnText style={styles.metaText} numberOfLines={1}>
+                {item.Address}
+              </RnText>
             </View>
           )}
-
-          {/* Chips: Credit / Debit / Balance */}
           <View style={styles.chipsRow}>
             <View style={styles.chip}>
               <RnText style={styles.chipLabel}>Credit</RnText>
@@ -234,43 +139,27 @@ export default function Partners() {
               <RnText style={styles.chipLabel}>Debit</RnText>
               <RnText style={styles.chipValue}>{money(item.TotalDebit)}</RnText>
             </View>
-            <View style={[styles.chip]}>
+            <View style={styles.chip}>
               <RnText style={[styles.chipLabel, { color: balanceColor }]}>Balance</RnText>
               <RnText style={[styles.chipValue, { color: balanceColor }]}>{money(balance)}</RnText>
             </View>
             <View
-              style={[styles.chip, { backgroundColor: inactive ? "#FEE2E2" : "#ECFDF5", borderColor: inactive ? "#FCA5A5" : "#A7F3D0" }]}
-
+              style={[
+                styles.chip,
+                { backgroundColor: inactive ? '#FEE2E2' : '#ECFDF5', borderColor: inactive ? '#FCA5A5' : '#A7F3D0' },
+              ]}
             >
-              <RnText style={[styles.badgeText, { color: inactive ? "#b91c1c" : "#065f46" }]}>
-                {inactive ? "Inactive" : "Active"}
+              <RnText style={[styles.badgeText, { color: inactive ? '#b91c1c' : '#065f46' }]}>
+                {inactive ? 'Inactive' : 'Active'}
               </RnText>
             </View>
           </View>
         </View>
-
-        {/* Right: actions */}
         <View style={styles.actionContainer}>
-          {/* Quick actions (call / sms) */}
-          {/* <View style={{ flexDirection: "row", marginBottom: 6 }}>
-          <TouchableOpacity
-            onPress={() => item.Phone && Linking.openURL(`tel:${item.Phone}`)}
-            style={styles.roundIconBtn}
-          >
-            <Ionicons name="call" size={16} color="#10b981" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => item.Phone && Linking.openURL(`sms:${item.Phone}`)}
-            style={[styles.roundIconBtn, { marginLeft: 6 }]}
-          >
-            <Ionicons name="chatbubble-ellipses" size={16} color="#3b82f6" />
-          </TouchableOpacity>
-        </View> */}
-
           <TouchableOpacity
             onPress={() =>
               router.push({
-                pathname: "/partners/AddCustomerFormScreen",
+                pathname: '/partners/AddCustomerFormScreen',
                 params: { id: String(item.CustomerId) },
               })
             }
@@ -279,9 +168,8 @@ export default function Partners() {
           >
             <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
           </TouchableOpacity>
-
           <TouchableOpacity
-            onPress={() => handleDelete(item.CustomerId)}
+            onPress={() => deleteCustomer(item.CustomerId)}
             style={[styles.actionBtn, { marginTop: 8 }]}
             activeOpacity={0.8}
           >
@@ -291,40 +179,34 @@ export default function Partners() {
       </TouchableOpacity>
     );
   };
-  
+
+  const listData = items ?? [];
+  const showSkeleton = loadingInitial && (!listData || listData.length === 0);
+
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
-      {/* Floating Add Button */}
-      <TouchableOpacity style={styles.floatingButton}
-        onPress={() => {
-          router.push('/partners/AddCustomerFormScreen');
-        }}>
+      <TouchableOpacity
+        style={styles.floatingButton}
+        onPress={() => router.push('/partners/AddCustomerFormScreen')}
+      >
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
-      {/* <View style={{ paddingHorizontal: 16 }}>
-        <AppHeader />
-      </View> */}
-
-      {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
         <TextInput
           placeholder="Search by name, email or phone"
           style={styles.searchInput}
           value={search}
-          onChangeText={setSearch}
+          onChangeText={onSearchChange}
         />
-
       </View>
 
-
-      {/* List */}
-      {loading ? (
-        <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 16 }} />
+      {showSkeleton || loading ? (
+        <CustomerSkeletonList count={6} />
       ) : (
         <>
           <FlatList
-            data={filteredCustomers}
+            data={listData as any}
             keyExtractor={(item) => String(item.CustomerId)}
             renderItem={renderItem}
             contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 92, paddingTop: 4 }}
@@ -334,23 +216,21 @@ export default function Partners() {
               </View>
             }
           />
-
-          {/* Pagination */}
           <View style={styles.pagination}>
             <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} Customer
+              Page {page} of {pageCount} · {rowCount} Customers
             </RnText>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
                 disabled={page <= 1}
-                onPress={() => fetchCustomers(page - 1)}
+                onPress={() => fetchCustomers(page - 1, search)}
                 style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Prev</RnText>
               </TouchableOpacity>
               <TouchableOpacity
                 disabled={page >= pageCount}
-                onPress={() => fetchCustomers(page + 1)}
+                onPress={() => fetchCustomers(page + 1, search)}
                 style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
               >
                 <RnText style={styles.pageBtnText}>Next</RnText>
@@ -363,24 +243,31 @@ export default function Partners() {
   );
 }
 
-/* ---------------- styles ---------------- */
+/* ---------------- styles (unchanged) ---------------- */
 const styles = StyleSheet.create({
-  // Top bar
   topBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingVertical: 10,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     gap: 10,
-    alignItems: 'center',
+    alignItems: "center",
   },
   searchInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginHorizontal: 8
+    borderColor: "#d1d5db",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: "#f9fafb",
+    fontSize: 14,
+    color: "#111827",
+    shadowColor: "#000",
+    shadowOpacity: 0.03,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 1,
   },
   searchBtn: {
     flexDirection: 'row',
@@ -392,15 +279,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   searchBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-
-
-
-
-
   // Floating +
   floatingButton: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 16,
     right: 20,
     backgroundColor: Colors.light.primary,
     width: 56,
@@ -447,7 +329,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginBottom: 74,
+    marginRight: 77,
+    marginBottom: 0,
   },
   pageMeta: { color: '#475569', fontSize: 12 },
   pageBtn: {
@@ -462,13 +345,18 @@ const styles = StyleSheet.create({
   pageBtnText: { fontWeight: '700', color: '#0f172a' },
   card: {
     flexDirection: "row",
-    padding: 12,
-    marginHorizontal: 12,
+    padding: 14,
+    marginHorizontal: 8,
     marginVertical: 6,
     backgroundColor: "#fff",
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "#e5e7eb",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 2,
     alignItems: "flex-start",
   },
   avatar: {

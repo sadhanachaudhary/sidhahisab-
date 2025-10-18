@@ -57,6 +57,9 @@ export default function TabLayout() {
           fontSize: 12,
           fontWeight: "600",
         },
+        animation: 'shift',
+        lazy: true,
+        freezeOnBlur: false,
       }}
     >
       <Tabs.Screen

@@ -1,3 +1,4 @@
+import { OrderForSkeletonList } from "@/components/OrderFormSkelton";
 import ScrollContainer from "@/components/RnScrollContainer";
 import AddCustomerModal from "@/components/ui/AddCustomerModal";
 import AddProductModal from "@/components/ui/AddProductModal";
@@ -5,6 +6,7 @@ import AutocompleteInput from "@/components/ui/AutocompleteInput";
 import CustomDropdown from "@/components/ui/CustomDropdown";
 import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
+import { useOrders } from "@/context/OrdersContext";
 import inventoryService from "@/services/inventoryService";
 import orderService from "@/services/orderService";
 import { getSelectedTenant } from "@/services/TenantService";
@@ -218,6 +220,8 @@ const normalizeOrderRow = (it: any): OrderRow => {
 };
 /** ================== Screen ================== */
 export default function CreateOrderFormScreen() {
+    const {push, update, forceRefresh } = useOrders();
+
   const navigation = useNavigation();
   const [categoriesList, setCategoriesList] = useState<{ categoryId: number; name: string }[]>([]);
 
@@ -775,44 +779,97 @@ export default function CreateOrderFormScreen() {
     },
     [customer, orderDate, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms]
   );
+const handleSave = async () => {
+  if (!customer) return Alert.alert("Validation", "Please select a customer");
+  if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
 
-  /** ---------- Save (Create or Update) ---------- */
-  const handleSave = async () => {
-    if (!customer) return Alert.alert("Validation", "Please select a customer");
-    if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
-    try {
-      setSaving(true);
-      const tenant = await getSelectedTenant();
-      const tenantId = tenant?.TenantID;
-      console.log("TenentId", tenantId);
-      if (isEdit && editOrderId) {
-        const payload = buildUpdatePayload(editOrderId);
-        console.log("Order payload data logging...", payload);
-        const res = await orderService.updateOrder(tenantId, String(editOrderId), payload);
-        console.log("Order updated...", res);
-        Alert.alert("Success", "Order updated successfully.");
+  try {
+    setSaving(true);
+    const tenant = await getSelectedTenant();
+    const tenantId = tenant?.TenantID;
+    console.log("TenentId", tenantId);
+
+    // helper: try to pull meaningful order obj from various response shapes
+    const extractOrderObject = (res: any) => {
+      if (!res) return null;
+      const payload = res?.data ?? res;
+      // common shapes: { result: {...} } or { data: {...} } or the object itself, or array
+      const cand =
+        payload?.result ??
+        payload?.data ??
+        payload?.created ??
+        payload?.updated ??
+        payload ??
+        null;
+
+      if (Array.isArray(cand) && cand.length > 0) return cand[0];
+      return cand;
+    };
+
+    // helper: get numeric id from object
+    const getOrderIdFromObj = (obj: any) => {
+      if (!obj) return 0;
+      return Number(obj?.OrderId ?? obj?.orderId ?? obj?.id ?? 0) || 0;
+    };
+
+    if (isEdit && editOrderId) {
+      const payload = buildUpdatePayload(editOrderId);
+      console.log("Order payload data logging...", payload);
+      const res = await orderService.updateOrder(tenantId, String(editOrderId), payload);
+      console.log("Order updated...", res);
+
+      // Try to extract updated order object
+      const updatedObj = extractOrderObject(res);
+      const updatedId = getOrderIdFromObj(updatedObj) || editOrderId;
+
+      if (updatedObj && updatedId) {
+        // ensure OrderId is numeric and present on object
+        const normalized = { ...(updatedObj as any), OrderId: updatedId };
+        update(updatedId, normalized);
       } else {
-        const payload = buildCreatePayload();
-        console.log("Order payload data logging...", payload);
-        const res = await orderService.requestOrder(tenantId, payload);
-        console.log("Order Created...", res);
-        Alert.alert("Success", "Order created successfully.");
+        // fallback: reload the first page
+        await forceRefresh();
       }
-      // @ts-ignore
-      navigation.goBack();
-    } catch (err: any) {
-      console.error("Save error:", err?.response?.data || err?.message || err);
-      Alert.alert(
-        "Error",
-        err?.response?.data?.message ||
-        err?.response?.data?.title ||
-        err?.message ||
-        (isEdit ? "Failed to update order." : "Failed to create order.")
-      );
-    } finally {
-      setSaving(false);
+
+      Alert.alert("Success", "Order updated successfully.");
+    } else {
+      const payload = buildCreatePayload();
+      console.log("Order payload data logging...", payload);
+      const res = await orderService.requestOrder(tenantId, payload);
+      console.log("Order Created...", res);
+
+      // Try to extract created order object
+      const createdObj = extractOrderObject(res);
+      const createdId = getOrderIdFromObj(createdObj);
+
+      if (createdObj && createdId) {
+        const normalized = { ...(createdObj as any), OrderId: createdId };
+        // push new order into top of list (optimistic)
+        push(normalized);
+      } else {
+        // If server didn't return the object/ID — refresh list to pick it up
+        await forceRefresh();
+      }
+
+      Alert.alert("Success", "Order created successfully.");
     }
-  };
+
+    // navigate back after success
+    // @ts-ignore
+    navigation.goBack();
+  } catch (err: any) {
+    console.error("Save error:", err?.response?.data || err?.message || err);
+    Alert.alert(
+      "Error",
+      err?.response?.data?.message ||
+      err?.response?.data?.title ||
+      err?.message ||
+      (isEdit ? "Failed to update order." : "Failed to create order.")
+    );
+  } finally {
+    setSaving(false);
+  }
+};
 
 
   const [editVisible, setEditVisible] = useState(false);
@@ -863,9 +920,7 @@ export default function CreateOrderFormScreen() {
 
   if (initializing) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator />
-      </View>
+     <OrderForSkeletonList/>
     );
   }
 
@@ -883,22 +938,6 @@ export default function CreateOrderFormScreen() {
 
   const pill = STATUS_UI[status] ?? { bg: "#e8f5e9", color: "#2e7d32" };
 
-
-
-
-  // ====================================================
-  // const [summaryOpen, setSummaryOpen] = useState(false);
-  // const [saving, setSaving] = useState(false);
-
-  // const grandTotal = 0;
-  // const totalAmount = 0;
-  // const roundOffStr = "+0.00";
-
-  // const toggleSummary = () => setSummaryOpen(!summaryOpen);
-  // const handleSave = () => {
-  //   setSaving(true);
-  //   setTimeout(() => setSaving(false), 1000);
-  // };
 
 
 
@@ -1028,11 +1067,6 @@ export default function CreateOrderFormScreen() {
             )}
           </View>
 
-
-
-
-
-
           {/* Notes */}
           {/* <View style={styles.card}> */}
           <Text style={styles.sectionTitle}>Notes</Text>
@@ -1139,39 +1173,10 @@ export default function CreateOrderFormScreen() {
                 </View>
 
                 <View style={styles.divider} />
-
-                {/* <View style={styles.row}>
-                  <Text style={styles.label}>Paid Amount:</Text>
-                  <Text style={styles.value}>0</Text>
-                </View>
-                <View style={styles.row}>
-                  <Text style={styles.label}>Mark as PAID:</Text>
-                  <Text style={styles.value}>☐</Text>
-                </View>
-                <View style={styles.row}>
-                  <Text style={styles.label}>Remaining Amount:</Text>
-                  <Text style={styles.value}>0</Text>
-                </View>
-                <View style={styles.row}>
-                  <Text style={styles.label}>Balance Due Date:</Text>
-                  <Text style={styles.value}>Select date</Text>
-                </View> */}
-
-
               </View>
             )}
           </View>
           <View style={{ height: 64 }} />
-
-
-          {/* <TouchableOpacity
-            onPress={handleSave}
-            style={[styles.saveBtn, { opacity: saving ? 0.7 : 1 }]}
-            disabled={saving}
-          >
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{isEdit ? "Update Order" : "Save Order"}</Text>}
-          </TouchableOpacity> */}
-
           <View style={{ height: 20 }} />
         </View>
 
