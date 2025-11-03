@@ -43,28 +43,31 @@ export default function RootLayout() {
       </View>
     );
   }
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <ProductsProvider>
-          <CustomersProvider>
-            <OrdersProvider>
-      <Stack>
-        <Stack.Screen name="auth" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="others" options={{ headerShown: false }} />
-        <Stack.Screen name="partners" options={{ headerShown: false }} />
-        <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: false }} />
-        <Stack.Screen name="AddProductFormScreen" options={{ headerShown: false }} />
-        <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: false }} />
-        <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: false }} />
-        <Stack.Screen name="EditProfileScreen" options={{ headerShown: false }} />
-        <Stack.Screen name="CustomerDetails" options={{ headerShown: false }} />
-        <Stack.Screen name="+not-found" />
-      </Stack>
-      <StatusBar style="auto" />
-      </OrdersProvider>
+
+ return (
+  <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ProductsProvider>
+      <CustomersProvider>
+        <OrdersProvider>
+          <StatusBar style="auto" />
+          <Stack>
+            <Stack.Screen name="auth" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="others" options={{ headerShown: false }} />
+            <Stack.Screen name="partners" options={{ headerShown: false }} />
+            <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: false }} />
+            <Stack.Screen name="AddProductFormScreen" options={{ headerShown: false }} />
+            <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: false }} />
+            <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: false }} />
+            <Stack.Screen name="EditProfileScreen" options={{ headerShown: false }} />
+            <Stack.Screen name="CustomerDetails" options={{ headerShown: false }} />
+            <Stack.Screen name="+not-found" />
+          </Stack>
+        </OrdersProvider>
       </CustomersProvider>
-      </ProductsProvider>
-    </ThemeProvider>
-  );
+    </ProductsProvider>
+  </ThemeProvider>
+);
+
+  
 }

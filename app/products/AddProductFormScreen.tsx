@@ -44,7 +44,7 @@ export default function AddProductFormScreen() {
   const isEdit = !!productId;
 
   // context
-  const { pushProduct, updateProduct, forceRefresh } = useProducts();
+  const { pushProduct, updateProduct, updateProductInContext, forceRefresh } = useProducts();
 
   const [unitsList, setUnitsList] = useState<Unit[]>([]);
   const [categoriesList, setCategoriesList] = useState<Category[]>([]);
@@ -112,15 +112,38 @@ export default function AddProductFormScreen() {
         const updatedItem =
           payload?.result ?? payload?.data ?? payload?.updated ?? payload ?? null;
 
-        if (updatedItem && typeof updatedItem === "object" && updatedItem.Product_Id) {
-          updateProduct(Number(updatedItem.Product_Id), updatedItem);
-        } else if (updatedItem && updatedItem.ProductId) {
-          // try alternate id key
-          updateProduct(Number(updatedItem.ProductId), updatedItem);
+        if (updatedItem) {
+          if (updatedItem) {
+            // update locally so product list updates instantly
+            updateProductInContext({
+              Product_Id: Number(updatedItem.Product_Id || updatedItem.ProductId || productId),
+              Product_Name: form.Name,
+              Product_Price: form.Price,
+              Product_Description: form.Description,
+              Inventory_Quantity: form.Quantity,
+              Product_IsActive: form.isActive,
+              HSNCode: form.hsnCode,
+              // CategoryId: form.CategoryId,
+              // MainUnit: form.MainUnit,
+            });
+          } else {
+            // fallback if API didn’t return the item
+            await forceRefresh();
+          }
         } else {
-          // fallback: refresh full list
-          await forceRefresh();
+          await forceRefresh(); // fallback if API didn’t return product
         }
+
+
+        // if (updatedItem && typeof updatedItem === "object" && updatedItem.Product_Id) {
+        //   updateProduct(Number(updatedItem.Product_Id), updatedItem);
+        // } else if (updatedItem && updatedItem.ProductId) {
+        //   // try alternate id key
+        //   updateProduct(Number(updatedItem.ProductId), updatedItem);
+        // } else {
+        //   // fallback: refresh full list
+        //   // await forceRefresh();
+        // }
 
         Alert.alert("Success", "Product updated successfully!");
       } else {
@@ -151,11 +174,11 @@ export default function AddProductFormScreen() {
             pushProduct(newProduct);
           } else {
             // if response doesn't include id, fallback to forcing refresh
-            await forceRefresh();
+            // await forceRefresh();
           }
         } else {
           // fallback: reload list
-          await forceRefresh();
+          // await forceRefresh();
         }
 
         Alert.alert("Success", "Product created successfully!");
@@ -163,6 +186,7 @@ export default function AddProductFormScreen() {
 
       // go back
       // @ts-ignore
+      // router.back();
       navigation.goBack();
     } catch (error: any) {
       console.error("Error saving product:", error?.response?.data || error?.message);
@@ -235,7 +259,6 @@ export default function AddProductFormScreen() {
     })();
   }, []);
 
-  // Prefill for edit
   useEffect(() => {
     if (!isEdit || !productId) return;
     (async () => {
@@ -265,10 +288,21 @@ export default function AddProductFormScreen() {
         };
 
         const res = await inventoryService.getProductById?.(tenant.TenantID, filterData);
+        console.log("response123456")
+        console.log(res);
+        console.log("subahsubah")
         const payload = res?.data;
         const raw = Array.isArray(payload?.results) ? payload.results[0] : payload ?? {};
+        console.log("here is here is here si", raw?.quantity)
 
+        // const parsedCategory = safeParse<any[]>(raw?.category, []);
+        // Parse StockInfo safely
+        const parsedStock = safeParse<any[]>(raw?.StockInfo, []);
+        const stockQuantity = parsedStock.length > 0 ? Number(parsedStock[0].quantity) || 0 : 0;
+
+        // Parse category
         const parsedCategory = safeParse<any[]>(raw?.category, []);
+
         setForm({
           Name: raw?.name ?? raw?.Name ?? raw?.Product_Name ?? "",
           Price: Number(raw?.price ?? raw?.Price ?? raw?.Product_Price ?? 0),
@@ -280,11 +314,11 @@ export default function AddProductFormScreen() {
               (parsedCategory?.[0]?.CategoryId ?? 0)
             ) || 0,
           Description: raw?.description ?? raw?.Description ?? raw?.Product_Description ?? "",
-          Quantity: Number(raw?.quantity ?? raw?.Quantity ?? raw?.Inventory_Quantity ?? 0),
+          Quantity: stockQuantity, // ← Fixed: Use quantity from StockInfo
           MainUnit: Number(raw?.mainUnit ?? raw?.MainUnit ?? raw?.UnitID ?? raw?.UnitId ?? 0),
           hsnCode: raw?.hsnCode ?? raw?.HSNCode ?? raw?.HSN ?? "",
           isActive: !!(raw?.isActive ?? raw?.IsActive ?? raw?.Product_IsActive ?? false),
-          TaxIds: undefined, // don’t send unless user picks
+          TaxIds: undefined,
         });
       } catch (e) {
         console.warn("Prefill product failed", e);
@@ -301,14 +335,14 @@ export default function AddProductFormScreen() {
   const decPrice = () => handleChange("Price", Math.max(0, +(Number(form.Price) - 1).toFixed(2)));
 
   const disabled = useMemo(() => loading || prefilling, [loading, prefilling]);
-  
-if (loading || prefilling) {
-  return (
-    <View>
-      <OrderForSkeletonList count={10} />
-    </View>
-  );
-}
+
+  if (loading || prefilling) {
+    return (
+      <View>
+        <OrderForSkeletonList count={10} />
+      </View>
+    );
+  }
 
 
   return (
@@ -472,6 +506,8 @@ function Field({
     </View>
   );
 }
+
+
 
 const styles = StyleSheet.create({
   container: { padding: 14 },

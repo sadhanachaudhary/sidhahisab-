@@ -61,10 +61,7 @@ export default function Partners() {
     fetchCustomers(1, text);
   };
 
-  // Delete customer
 
-
-  // formatting helpers
   const fmtPhone = (p?: string) => (p?.trim() ? p : '0000000000');
   const fmtDate = (iso?: string) => {
     if (!iso) return '00:00:00';
@@ -201,44 +198,47 @@ export default function Partners() {
         />
       </View>
 
-      {showSkeleton || loading ? (
+      {loadingInitial ? (
+        // 👇 Only show big shimmer for first load
         <CustomerSkeletonList count={6} />
       ) : (
-        <>
-          <FlatList
-            data={listData as any}
-            keyExtractor={(item) => String(item.CustomerId)}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 92, paddingTop: 4 }}
-            ListEmptyComponent={
-              <View style={styles.emptyRow}>
-                <RnText style={styles.emptyText}>No customers found</RnText>
-              </View>
+        <FlatList
+          data={listData as any}
+          renderItem={renderItem}
+          keyExtractor={(item) => String(item.CustomerId)}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (!loading && page < pageCount) {
+              fetchCustomers(page + 1, search);
             }
-          />
-          <View style={styles.pagination}>
-            <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} Customers
-            </RnText>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity
-                disabled={page <= 1}
-                onPress={() => fetchCustomers(page - 1, search)}
-                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Prev</RnText>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={page >= pageCount}
-                onPress={() => fetchCustomers(page + 1, search)}
-                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Next</RnText>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </>
+          }}
+          ListFooterComponent={
+            loading && page < pageCount ? (
+              <View style={{ paddingVertical: 20 }}>
+                <CustomerSkeletonList count={2} />
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            !loading && listData.length === 0 ? (
+              <View style={{ paddingVertical: 40, alignItems: "center" }}>
+                <RnText style={{ color: "black", fontSize: 16 }}>
+                  No customers found
+                </RnText>
+              </View>
+            ) : null
+          }
+        />
       )}
+
+      <View style={styles.floatingButton1}
+      >
+        {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
+        <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
+          Page {page} of {pageCount ?? "?"} - {rowCount} Customers
+        </RnText>
+      </View>
+
     </View>
   );
 }
@@ -417,4 +417,63 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#E5E7EB",
     alignItems: "center", justifyContent: "center",
   },
+
+  paginationContainer: {
+    paddingVertical: 10,
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderColor: "#e5e7eb",
+    backgroundColor: "#fff",
+  },
+  pageNumbersRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginVertical: 6,
+  },
+  pageNumber: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 8,
+    marginHorizontal: 3,
+    backgroundColor: "#f8fafc",
+  },
+  pageNumberActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  pageNumberText: {
+    color: "#111827",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  pageNumberTextActive: {
+    color: "#fff",
+  },
+  pageInfo: {
+    fontSize: 12,
+    color: "#475569",
+    marginTop: 4,
+  },
+  floatingButton1: {
+    position: "absolute",
+    bottom: 25,
+    left: 24,
+    backgroundColor: Colors.light.primary,
+    width: 170,
+    height: 30,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 6,
+    zIndex: 10,
+  },
+
 });

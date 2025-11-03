@@ -57,44 +57,94 @@ export const OrdersProvider: React.FC<{ children: React.ReactNode }> = ({ childr
    * Fetch orders page from server and set local state.
    * q defaults to provided q param or current search state.
    */
-  const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
-    try {
-      setLoading(true);
-      const tenant = await getSelectedTenant();
-      const safeQ = (typeof q === "string" ? q : search) ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim() : "";
-      const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
+// const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
+//   try {
+//     setLoading(true);
+//     const tenant = await getSelectedTenant();
+//     const safeQ = (typeof q === "string" ? q : search)
+//       ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
+//       : "";
+//     const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
 
-      const filterData = {
-        columns: "*",
-        pageNumber: pageNum,
-        pageSize,
-        sortData: "",
-        additionalWhere,
-        searchParams: "[]",
-        tableName: "",
-        sortBy: "DESC",
-        qID: 0,
-      };
+//     const filterData = {
+//       columns: "*",
+//       pageNumber: pageNum,
+//       pageSize,
+//       sortData: "",
+//       additionalWhere,
+//       searchParams: "[]",
+//       tableName: "",
+//       sortBy: "DESC",
+//       qID: 0,
+//     };
 
-      const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
-      const data: OrdersResponse = res?.data ?? {
-        results: [],
-        currentPage: pageNum,
-        pageCount: 1,
-        pageSize,
-        rowCount: 0,
-      };
+//     const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
+//     const data: OrdersResponse = res?.data ?? {
+//       results: [],
+//       currentPage: pageNum,
+//       pageCount: 1,
+//       pageSize,
+//       rowCount: 0,
+//     };
 
-      setOrders(data.results || []);
-      setPage(Number(data.currentPage || pageNum));
-      setPageCount(Number(data.pageCount || 1));
-      setRowCount(Number(data.rowCount ?? data.results?.length ?? 0));
-    } catch (e) {
-      console.error("fetchOrders error", e);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
+//     setOrders((prev) => {
+//       if (pageNum === 1) return data.results || [];
+//       return [...prev, ...(data.results || [])];
+//     });
+
+//     setPage(Number(data.currentPage || pageNum));
+//     setPageCount(Number(data.pageCount || 1));
+//     setRowCount(Number(data.rowCount ?? data.results?.length ?? 0));
+//   } catch (e) {
+//     console.error("fetchOrders error", e);
+//   } finally {
+//     setLoading(false);
+//   }
+// }, [search]);
+
+
+const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
+  try {
+    setLoading(true);
+    const tenant = await getSelectedTenant();
+    const safeQ = (typeof q === "string" ? q : search)
+      ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
+      : "";
+    const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
+
+    const filterData = {
+      columns: "*",
+      pageNumber: pageNum,
+      pageSize,
+      sortData: "",
+      additionalWhere,
+      searchParams: "[]",
+      tableName: "",
+      sortBy: "DESC",
+      qID: 0,
+    };
+
+    const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
+    const data: OrdersResponse = res?.data ?? {
+      results: [],
+      currentPage: pageNum,
+      pageCount: 1,
+      pageSize,
+      rowCount: 0,
+    };
+
+    setOrders((prev) => (pageNum === 1 ? data.results : [...prev, ...data.results]));
+    setPage(data.currentPage || pageNum);
+    setPageCount(data.pageCount || 1);
+    setRowCount(data.rowCount ?? 0);
+  } catch (e) {
+    console.error("fetchOrders error", e);
+  } finally {
+    setLoading(false);
+  }
+}, [search]);
+
+
 
   const deleteOrder = useCallback(async (orderId: number) => {
     try {

@@ -73,56 +73,58 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   /**
    * fetchCustomers: main fetcher with pagination + search
    */
-  const fetchCustomers = useCallback(
-    async (pageNum = 1, q = "") => {
-      try {
-        setLoading(true);
-        const tenant = await getSelectedTenant();
-        const tenantId = tenant?.TenantID;
-        if (!tenantId) throw new Error("Missing tenant");
+const fetchCustomers = useCallback(
+  async (pageNum = 1, q = "") => {
+    try {
+      if (pageNum === 1) setLoadingInitial(true);
+      else setLoading(true);
 
-        const safeQ = q ? q.replace(/'/g, "''").trim() : "";
-        const additionalWhere = safeQ.length > 0
-          ? `(IsDeleted LIKE '0' AND (CustomerName LIKE '%${safeQ}%' OR Email LIKE '%${safeQ}%' OR Phone LIKE '%${safeQ}%'))`
-          : `(IsDeleted LIKE '0')`;
+      const tenant = await getSelectedTenant();
+      const tenantId = tenant?.TenantID;
+      if (!tenantId) throw new Error("Missing tenant");
 
-        const filterData = {
-          columns: "*",
-          pageNumber: pageNum,
-          pageSize,
-          sortData: "",
-          additionalWhere,
-          searchParams: "[]",
-          tableName: "",
-          sortBy: "DESC",
-          qID: 0,
-        };
+      const safeQ = q ? q.replace(/'/g, "''").trim() : "";
+      const additionalWhere = safeQ
+        ? `(IsDeleted LIKE '0' AND (CustomerName LIKE '%${safeQ}%' OR Email LIKE '%${safeQ}%' OR Phone LIKE '%${safeQ}%'))`
+        : `(IsDeleted LIKE '0')`;
 
-        const res = await inventoryService.getCustomers(filterData, tenantId);
-        const data: PagedResponse<APICustomer> = res?.data ?? {
-          results: [],
-          currentPage: pageNum,
-          pageCount: 1,
-          pageSize,
-          rowCount: 0,
-        };
+      const filterData = {
+        columns: "*",
+        pageNumber: pageNum,
+        pageSize,
+        sortData: "",
+        additionalWhere,
+        searchParams: "[]",
+        tableName: "",
+        sortBy: "DESC",
+        qID: 0,
+      };
 
-        const pc = Number(data.pageCount && data.pageCount > 0 ? data.pageCount : 1);
+      const res = await inventoryService.getCustomers(filterData, tenantId);
+      const data = res?.data ?? {};
 
-        setItems(data.results ?? []);
-        setPage(Number(data.currentPage ?? Math.max(1, pageNum)));
-        setPageCount(pc);
-        setRowCount(Number(data.rowCount ?? data.results?.length ?? 0));
-      } catch (err) {
-        console.error("CustomersContext.fetchCustomers error:", err);
-        // swallow error (pages using this should show UI alerts if they want)
-      } finally {
-        setLoading(false);
-        setLoadingInitial(false);
-      }
-    },
-    [pageSize]
-  );
+      const newCustomers = (data.results ?? []) as APICustomer[];
+
+      setItems((prev) => {
+        if (pageNum === 1) return newCustomers;
+        const existingIds = new Set(prev.map((c) => c.CustomerId));
+        return [...prev, ...newCustomers.filter((c: APICustomer) => !existingIds.has(c.CustomerId))];
+      });
+
+      setPage(data.currentPage ?? pageNum);
+      setPageCount(data.pageCount ?? 1);
+      setRowCount(data.rowCount ?? newCustomers.length);
+    } catch (err) {
+      console.error("fetchCustomers error:", err);
+    } finally {
+      setLoading(false);
+      setLoadingInitial(false);
+    }
+  },
+  [pageSize]
+);
+
+
 
   /**
    * deleteCustomer - call API then refresh current page

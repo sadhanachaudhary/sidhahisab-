@@ -28,7 +28,7 @@ type Errors = Partial<Record<
 export default function AddCustomerFormScreen() {
   const navigation = useNavigation();
   const { id } = useLocalSearchParams();
-const { push, update, forceRefresh } = useCustomers();
+  const { push, update, forceRefresh } = useCustomers();
   // form state
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -87,38 +87,26 @@ const { push, update, forceRefresh } = useCustomers();
       if (!tenantId?.TenantID) throw new Error('Missing tenant');
 
       if (id) {
-        // Update existing customer
         const res = await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
         const payload = res?.data ?? {};
-
-        // Attempt to extract updated customer
         const updatedCustomer = payload?.result ?? payload?.data ?? payload ?? null;
 
         if (updatedCustomer && typeof updatedCustomer === 'object' && updatedCustomer.CustomerId) {
-          update(Number(updatedCustomer.CustomerId), updatedCustomer); // update context
-        } else {
-          await forceRefresh(); // fallback if id not found
+          update(Number(updatedCustomer.CustomerId), updatedCustomer); // ✅ 
         }
 
         Alert.alert('Success', 'Customer updated successfully!');
       } else {
-        // Create new customer
         const res = await inventoryService.createCustomer(formData, tenantId.TenantID);
         const payload = res?.data ?? {};
-
         const createdCustomer = payload?.result ?? payload?.data ?? payload ?? null;
 
         if (createdCustomer && typeof createdCustomer === 'object') {
-          const customerId =
-            createdCustomer.CustomerId ??
-            createdCustomer.ID ??
-            createdCustomer.id;
-
+          const customerId = createdCustomer.CustomerId ?? createdCustomer.ID ?? createdCustomer.id;
           if (customerId) {
-            // normalize minimal shape for context
             const newCustomer = {
               CustomerId: Number(customerId),
-              Name: createdCustomer.Name ?? createdCustomer.CustomerName ?? customerName,
+              CustomerName: createdCustomer.CustomerName ?? customerName,
               Phone: createdCustomer.Phone ?? phone,
               Address: createdCustomer.Address ?? address,
               Email: createdCustomer.Email ?? email,
@@ -127,16 +115,13 @@ const { push, update, forceRefresh } = useCustomers();
               ShippingAddress: createdCustomer.ShippingAddress ?? shippingAddress,
               IsActive: createdCustomer.IsActive ?? isActive,
             };
-            push(newCustomer); // add to context
-          } else {
-            await forceRefresh(); // fallback
+            push(newCustomer);
           }
-        } else {
-          await forceRefresh(); // fallback
         }
 
         Alert.alert('Success', 'Customer created successfully!');
       }
+
 
       navigation.goBack();
     } catch (error: any) {

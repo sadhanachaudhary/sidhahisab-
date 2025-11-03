@@ -6,7 +6,6 @@ import orderService from "@/services/orderService";
 import { getSelectedTenant } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
 import * as Print from "expo-print";
 import { useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -361,51 +360,45 @@ export default function Orders() {
           />
         </View>
       </View>
-      {loading ? (
 
-        <View>
-          {[...Array(5)].map((_, i) => (
-            <OrderCardSkeleton key={i} />
-          ))}
-        </View>
-      ) : (
-        <>
-          <FlatList
-            data={orders} // server-returned (already filtered)
-            keyExtractor={(item) => String(item.OrderId)}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
-            ListEmptyComponent={
-              <View style={styles.noDataContainer}>
-                <RnText style={styles.noDataText}>No orders found</RnText>
-              </View>
-            }
-          />
-
-          {/* Pagination Footer */}
-          <View style={styles.pagination}>
-            <RnText style={styles.pageMeta}>
-              Page {page} of {pageCount} · {rowCount} orders
-            </RnText>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity
-                disabled={page <= 1}
-                onPress={() => fetchOrders(page - 1, search)}
-                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Prev</RnText>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={page >= pageCount}
-                onPress={() => fetchOrders(page + 1, search)}
-                style={[styles.pageBtn, page >= pageCount && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Next</RnText>
-              </TouchableOpacity>
+      <FlatList
+        data={orders}
+        keyExtractor={(item) => String(item.OrderId)}
+        renderItem={renderItem}
+        contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
+        ListEmptyComponent={
+          loading ? null : (
+            <View style={styles.noDataContainer}>
+              <RnText style={styles.noDataText}>No orders found</RnText>
             </View>
-          </View>
-        </>
-      )}
+          )
+        }
+
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (!loading && page < pageCount) {
+            fetchOrders(page + 1, search);
+          }
+        }}
+        ListFooterComponent={
+          loading ? (
+            <View>
+              {[...Array(5)].map((_, i) => (
+                <OrderCardSkeleton key={i} />
+              ))}
+            </View>
+          ) : null
+        }
+      />
+
+ <View style={styles.floatingButton1}
+      >
+        {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
+        <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
+          Page {page} of {pageCount ?? "?"} - {rowCount} orders
+        </RnText>
+      </View>
+
     </View>
   );
 }
@@ -481,6 +474,24 @@ function buildInvoiceHTML(o: {
    Styles
 ========================= */
 const styles = StyleSheet.create({
+  floatingButton1: {
+    position: "absolute",
+    bottom: 25,
+    left: 24,
+    backgroundColor: Colors.light.primary,
+    width: 170,
+    height: 30,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 6,
+    zIndex: 10,
+  },
+
   controls: { padding: 10 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   searchInput: {

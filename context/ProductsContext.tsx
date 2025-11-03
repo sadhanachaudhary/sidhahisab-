@@ -1,7 +1,7 @@
 // src/context/ProductsContext.tsx
 import { getSelectedTenant } from "@/services/TenantService";
 import inventoryService from "@/services/inventoryService";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 export type APIProduct = {
   Product_Id: number;
@@ -30,6 +30,8 @@ type ProductsContextValue = {
   pushProduct: (p: APIProduct) => void;
   updateProduct: (id: number, patch: Partial<APIProduct>) => void;
   removeProduct: (id: number) => void;
+  updateProductInContext: (updatedProduct: APIProduct) => void; 
+
 
   loadingInitial: boolean; // initial preload
   loading: boolean;        // network fetch in progress
@@ -58,58 +60,97 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [products, setProducts] = useState<APIProduct[]>([]);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
 
   const [page, setPage] = useState<number>(1);
   const [pageCount, setPageCount] = useState<number>(1);
   const [rowCount, setRowCount] = useState<number>(0);
-  const [pageSize] = useState<number>(10);
+  const [pageSize] = useState<number>(50);
 
   const [search, setSearch] = useState<string>("");
+  // const [localSearch, setLocalSearch] = useState(contextSearch || "");
+  const [searching, setSearching] = useState(false); // shows small loading spinner
+  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchProducts = useCallback(async (pageNumber = 1, q = "") => {
-    try {
-      setLoading(true);
-      const tenant = await getSelectedTenant();
-      if (!tenant?.TenantID) throw new Error("Missing tenant");
+ const updateProductInContext = (updatedProduct:any) => {
+    if (!updatedProduct) return;
 
-      const safeQ = q ? q.replace(/'/g, "''").trim() : "";
-      const additionalWhere = safeQ.length > 0
-        ? `(Product_Name LIKE '%${safeQ}%' OR Category_Name LIKE '%${safeQ}%')`
-        : `(Isdeleted LIKE '0')`;
+    setProducts((prevProducts) =>
+      prevProducts.map((p) =>
+        p.Product_Id === updatedProduct.Product_Id ? { ...p, ...updatedProduct } : p
+      )
+    );
+  };
 
-      const filterData = {
-        columns: "*",
-        pageNumber,
-        pageSize,
-        sortData: "CreatedDate desc",
-        additionalWhere,
-        searchParams: "[]",
-        tableName: "",
-        sortBy: "DESC",
-        qID: 0,
-      };
+  const fetchProducts = useCallback(
+    async (pageNumber = 1, q = "") => {
+      if (loading) return; 
 
-      const res = await inventoryService.getProducts(filterData, tenant.TenantID);
-      const data: PagedResponse<APIProduct> = res?.data ?? {
-        results: [],
-        currentPage: pageNumber,
-        pageCount: 1,
-        pageSize,
-        rowCount: 0,
-      };
+      try {
+        setLoading(true);
+        const tenant = await getSelectedTenant();
+        if (!tenant?.TenantID) throw new Error("Missing tenant");
 
-      setProducts(data.results ?? []);
-      setPage(Number(data.currentPage ?? pageNumber));
-      setPageCount(Number(data.pageCount ?? 1));
-      setRowCount(Number(data.rowCount ?? (data.results?.length ?? 0)));
-    } catch (err) {
-      console.error("ProductsProvider.fetchProducts failed", err);
-      // don't throw; keep previous state
-    } finally {
-      setLoading(false);
-      setLoadingInitial(false);
-    }
-  }, [pageSize]);
+        const safeQ = q ? q.replace(/'/g, "''").trim() : "";
+        const additionalWhere =
+          safeQ.length > 0
+            ? `(Product_Name LIKE '%${safeQ}%' OR Category_Name LIKE '%${safeQ}%')`
+            : `(Isdeleted LIKE '0')`;
+
+        const filterData = {
+          columns: "*",
+          pageNumber,
+          pageSize,
+          sortData: "CreatedDate desc",
+          additionalWhere,
+          searchParams: "[]",
+          tableName: "",
+          sortBy: "DESC",
+          qID: 0,
+        };
+
+        const res = await inventoryService.getProducts(filterData, tenant.TenantID);
+        const data: PagedResponse<APIProduct> =
+          res?.data ?? {
+            results: [],
+            currentPage: pageNumber,
+            pageCount: 1,
+            pageSize,
+            rowCount: 0,
+          };
+
+        setPage(Number(data.currentPage ?? pageNumber));
+        setPageCount(Number(data.pageCount ?? 1));
+        setRowCount(Number(data.rowCount ?? (data.results?.length ?? 0)));
+
+        setProducts((prev) => {
+          if (pageNumber === 1) return data.results ?? [];
+          const existingIds = new Set(prev.map((p) => p.Product_Id));
+          const newItems = (data.results ?? []).filter(
+            (p) => !existingIds.has(p.Product_Id)
+          );
+          return [...prev, ...newItems];
+        });
+      } catch (err) {
+        console.error("ProductsProvider.fetchProducts failed", err);
+        setLoading(false)
+        setError(String(err));
+      } finally {
+
+        setLoading(false);
+        setLoadingInitial(false);
+      }
+    },
+    [pageSize, loading]
+  );
+
+  // const updateProductInList = (updatedProduct: APIProduct) => {
+  //   setProducts((prevProducts) =>
+  //     prevProducts.map((p) =>
+  //       p.Product_Id === updatedProduct.Product_Id ? updatedProduct : p
+  //     )
+  //   );
+  // };
 
   const forceRefresh = useCallback(async () => {
     await fetchProducts(1, search);
@@ -178,7 +219,9 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       deleteProduct,
       refreshIfEmpty,
       forceRefresh,
+      updateProductInContext, 
     }}>
+
       {children}
     </ProductsContext.Provider>
   );

@@ -1,4 +1,4 @@
-import React, { createContext, useReducer, useContext } from 'react';
+import { createContext, useContext, useReducer } from 'react';
 
 // Initial state for orders
 const initialState = {

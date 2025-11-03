@@ -5,9 +5,8 @@ import { Colors } from "@/constants/Colors";
 import { useProducts } from "@/context/ProductsContext";
 import { hp, wp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
-import { useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useRef, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -15,7 +14,7 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 /* -------------------- types (local/for typings) ------------------- */
@@ -51,36 +50,29 @@ export default function Products() {
     refreshIfEmpty,
     forceRefresh,
   } = useProducts();
+  const [localSearch, setLocalSearch] = useState(contextSearch || "");
+  const [searching, setSearching] = useState(false);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flatListRef = useRef<FlatList<any>>(null);
+  const scrollOffset = useRef(0);
 
-  // local search text (debounced before firing server fetch)
-  const [localSearch, setLocalSearch] = useState<string>(contextSearch || "");
   const searchRef = useRef<string>(localSearch);
   searchRef.current = localSearch;
 
-  // ensure provider loads initial data if empty on focus, and fetch first page
-  useFocusEffect(
-    React.useCallback(() => {
-      (async () => {
-        await refreshIfEmpty();
-        // fetch page 1 with current search
-        await fetchProducts(1, localSearch);
-      })();
-    }, [refreshIfEmpty, fetchProducts, localSearch])
-  );
-
-  // debounce search input -> call server
-  useEffect(() => {
-    const t = setTimeout(() => {
-      // update context search (optional) and fetch page 1
-      setSearch(localSearch);
-      fetchProducts(1, localSearch);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [localSearch, fetchProducts, setSearch]);
-
   const onSearchChange = (text: string) => {
     setLocalSearch(text);
+
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+
+    debounceTimer.current = setTimeout(async () => {
+      setSearching(true);
+      setSearch(text);
+      await fetchProducts(1, text);
+      setSearching(false);
+    }, 600);
   };
+  const { refreshed } = useLocalSearchParams();
+
 
   const handleDelete = async (item: APIProduct) => {
     Alert.alert("Delete Product", `Delete "${item.Product_Name}"?`, [
@@ -152,7 +144,7 @@ export default function Products() {
               onPress={() =>
                 router.push({
                   pathname: "/products/AddProductFormScreen",
-                  params: { mode: "edit", productId: String(item.Product_Id) },
+                  params: { mode: "edit", productId: String(item.Product_Id), from: "products" },
                 })
               }
               style={styles.iconButton}
@@ -213,6 +205,12 @@ export default function Products() {
           onChangeText={onSearchChange}
         />
       </View>
+      {searching && (
+        <View style={{ paddingVertical: 10 }}>
+          <SkeletonList count={10} />
+        </View>
+      )}
+
 
       {/* List */}
       {showSkeleton ? (
@@ -220,7 +218,12 @@ export default function Products() {
       ) : (
         <>
           <FlatList
+            ref={flatListRef}
             data={listData}
+            onScroll={(event) => {
+              scrollOffset.current = event.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
             keyExtractor={(item) => String(item.Product_Id)}
             renderItem={renderItem}
             ListEmptyComponent={
@@ -229,30 +232,26 @@ export default function Products() {
               </View>
             }
             contentContainerStyle={styles.listContainer}
+            onEndReachedThreshold={0.5}
+            onEndReached={() => {
+              if (!loading && currentPage < pageCount) {
+                fetchProducts(currentPage + 1, localSearch);
+              }
+            }}
+            ListFooterComponent={
+              loading && currentPage < pageCount ? (
+                <View style={{ paddingVertical: 20 }}>
+                  <SkeletonList count={2} />
+                </View>
+              ) : null
+            }
           />
-
-          {/* Pagination footer (server-driven) */}
-          <View style={styles.pagination}>
-            <RnText style={styles.pageMeta}>
-              Page {currentPage} of {pageCount} · {rowCount} products
+          <View style={styles.floatingButton1}
+          >
+            {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
+            <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
+              Page {currentPage} of {pageCount ?? "?"}
             </RnText>
-            <View style={{ flexDirection: "row" }}>
-              <TouchableOpacity
-                disabled={currentPage <= 1 || loading}
-                onPress={() => fetchProducts(Math.max(1, currentPage - 1), localSearch)}
-                style={[styles.pageBtn, (currentPage <= 1 || loading) && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Prev</RnText>
-              </TouchableOpacity>
-              <View style={{ width: 8 }} />
-              <TouchableOpacity
-                disabled={currentPage >= pageCount || loading}
-                onPress={() => fetchProducts(Math.min(pageCount, currentPage + 1), localSearch)}
-                style={[styles.pageBtn, (currentPage >= pageCount || loading) && styles.pageBtnDisabled]}
-              >
-                <RnText style={styles.pageBtnText}>Next</RnText>
-              </TouchableOpacity>
-            </View>
           </View>
         </>
       )}
@@ -260,7 +259,6 @@ export default function Products() {
   );
 }
 
-/* ---------------- styles (reused + slight tweaks) ---------------- */
 const styles = StyleSheet.create({
   listContainer: {
     paddingHorizontal: wp(3),
@@ -366,6 +364,24 @@ const styles = StyleSheet.create({
   },
 
   // Floating +
+  floatingButton1: {
+    position: "absolute",
+    bottom: 25,
+    left: 24,
+    backgroundColor: Colors.light.primary,
+    width: 120,
+    height: 30,
+
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 6,
+    zIndex: 10,
+  },
   floatingButton: {
     position: "absolute",
     bottom: 16,
@@ -399,14 +415,75 @@ const styles = StyleSheet.create({
     marginRight: 77,
   },
   pageMeta: { color: "#475569", fontSize: 12 },
+  // pageBtn: {
+  //   paddingHorizontal: 12,
+  //   paddingVertical: 8,
+  //   backgroundColor: "#f1f5f9",
+  //   borderRadius: 8,
+  //   borderWidth: 1,
+  //   borderColor: "#e5e7eb",
+  // },
+  paginationContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    marginBottom: 12,
+    flexWrap: "wrap",
+  },
+
   pageBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     backgroundColor: "#f1f5f9",
     borderRadius: 8,
+    marginHorizontal: 3,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
-  pageBtnDisabled: { opacity: 0.5 },
-  pageBtnText: { fontWeight: "700", color: "#0f172a" },
+
+  pageBtnDisabled: {
+    opacity: 0.5,
+  },
+
+  pageBtnText: {
+    fontWeight: "700",
+    color: "#0f172a",
+    fontSize: 14,
+  },
+
+  pageNumber: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    marginHorizontal: 2,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    backgroundColor: "#fff",
+  },
+
+  pageNumberActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+
+  pageNumberText: {
+    fontSize: 14,
+    color: "#0f172a",
+    fontWeight: "700",
+  },
+
+  pageNumberTextActive: {
+    color: "#fff",
+  },
+
+  dots: {
+    marginHorizontal: 4,
+    color: "#94a3b8",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+
+  // pageBtnDisabled: { opacity: 0.5 },
+  // pageBtnText: { fontWeight: "700", color: "#0f172a" },
 });
