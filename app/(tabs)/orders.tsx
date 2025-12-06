@@ -7,9 +7,9 @@ import { getSelectedTenant } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import * as Print from "expo-print";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import React, { useEffect, useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   Alert,
   FlatList,
@@ -123,9 +123,12 @@ export default function Orders() {
   const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, deleteOrder } = useOrders();
 
 
-  useEffect(() => {
-    fetchOrders(1, search);
-  }, [search]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchOrders(1, search);
+    }, [search])
+  );
+
 
   // client-side filtered view is not required now — server returns filtered results
   const filtered = useMemo(() => {
@@ -391,13 +394,11 @@ export default function Orders() {
         }
       />
 
- <View style={styles.floatingButton1}
-      >
-        {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
+      {/* <View style={styles.floatingButton1}>
         <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
           Page {page} of {pageCount ?? "?"} - {rowCount} orders
         </RnText>
-      </View>
+      </View> */}
 
     </View>
   );

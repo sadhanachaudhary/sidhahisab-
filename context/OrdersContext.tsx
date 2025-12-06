@@ -40,6 +40,7 @@ type OrdersContextType = {
   push: (order: APIOrder) => void;
   update: (orderId: number, patchOrFull: Partial<APIOrder> | APIOrder) => void;
   forceRefresh: () => Promise<void>;
+  updateOrderInContext: (order: APIOrder) => void;
 };
 
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
@@ -57,92 +58,92 @@ export const OrdersProvider: React.FC<{ children: React.ReactNode }> = ({ childr
    * Fetch orders page from server and set local state.
    * q defaults to provided q param or current search state.
    */
-// const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
-//   try {
-//     setLoading(true);
-//     const tenant = await getSelectedTenant();
-//     const safeQ = (typeof q === "string" ? q : search)
-//       ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
-//       : "";
-//     const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
+  // const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
+  //   try {
+  //     setLoading(true);
+  //     const tenant = await getSelectedTenant();
+  //     const safeQ = (typeof q === "string" ? q : search)
+  //       ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
+  //       : "";
+  //     const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
 
-//     const filterData = {
-//       columns: "*",
-//       pageNumber: pageNum,
-//       pageSize,
-//       sortData: "",
-//       additionalWhere,
-//       searchParams: "[]",
-//       tableName: "",
-//       sortBy: "DESC",
-//       qID: 0,
-//     };
+  //     const filterData = {
+  //       columns: "*",
+  //       pageNumber: pageNum,
+  //       pageSize,
+  //       sortData: "",
+  //       additionalWhere,
+  //       searchParams: "[]",
+  //       tableName: "",
+  //       sortBy: "DESC",
+  //       qID: 0,
+  //     };
 
-//     const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
-//     const data: OrdersResponse = res?.data ?? {
-//       results: [],
-//       currentPage: pageNum,
-//       pageCount: 1,
-//       pageSize,
-//       rowCount: 0,
-//     };
+  //     const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
+  //     const data: OrdersResponse = res?.data ?? {
+  //       results: [],
+  //       currentPage: pageNum,
+  //       pageCount: 1,
+  //       pageSize,
+  //       rowCount: 0,
+  //     };
 
-//     setOrders((prev) => {
-//       if (pageNum === 1) return data.results || [];
-//       return [...prev, ...(data.results || [])];
-//     });
+  //     setOrders((prev) => {
+  //       if (pageNum === 1) return data.results || [];
+  //       return [...prev, ...(data.results || [])];
+  //     });
 
-//     setPage(Number(data.currentPage || pageNum));
-//     setPageCount(Number(data.pageCount || 1));
-//     setRowCount(Number(data.rowCount ?? data.results?.length ?? 0));
-//   } catch (e) {
-//     console.error("fetchOrders error", e);
-//   } finally {
-//     setLoading(false);
-//   }
-// }, [search]);
+  //     setPage(Number(data.currentPage || pageNum));
+  //     setPageCount(Number(data.pageCount || 1));
+  //     setRowCount(Number(data.rowCount ?? data.results?.length ?? 0));
+  //   } catch (e) {
+  //     console.error("fetchOrders error", e);
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // }, [search]);
 
 
-const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
-  try {
-    setLoading(true);
-    const tenant = await getSelectedTenant();
-    const safeQ = (typeof q === "string" ? q : search)
-      ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
-      : "";
-    const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
+  const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
+    try {
+      setLoading(true);
+      const tenant = await getSelectedTenant();
+      const safeQ = (typeof q === "string" ? q : search)
+        ? (typeof q === "string" ? q : search).replace(/'/g, "''").trim()
+        : "";
+      const additionalWhere = safeQ ? `(CustomerName LIKE '%${safeQ}%')` : "";
 
-    const filterData = {
-      columns: "*",
-      pageNumber: pageNum,
-      pageSize,
-      sortData: "",
-      additionalWhere,
-      searchParams: "[]",
-      tableName: "",
-      sortBy: "DESC",
-      qID: 0,
-    };
+      const filterData = {
+        columns: "*",
+        pageNumber: pageNum,
+        pageSize,
+        sortData: "",
+        additionalWhere,
+        searchParams: "[]",
+        tableName: "",
+        sortBy: "DESC",
+        qID: 0,
+      };
 
-    const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
-    const data: OrdersResponse = res?.data ?? {
-      results: [],
-      currentPage: pageNum,
-      pageCount: 1,
-      pageSize,
-      rowCount: 0,
-    };
+      const res = await orderService.getOrdersInfo(filterData, tenant.TenantID);
+      const data: OrdersResponse = res?.data ?? {
+        results: [],
+        currentPage: pageNum,
+        pageCount: 1,
+        pageSize,
+        rowCount: 0,
+      };
 
-    setOrders((prev) => (pageNum === 1 ? data.results : [...prev, ...data.results]));
-    setPage(data.currentPage || pageNum);
-    setPageCount(data.pageCount || 1);
-    setRowCount(data.rowCount ?? 0);
-  } catch (e) {
-    console.error("fetchOrders error", e);
-  } finally {
-    setLoading(false);
-  }
-}, [search]);
+      setOrders((prev) => (pageNum === 1 ? data.results : [...prev, ...data.results]));
+      setPage(data.currentPage || pageNum);
+      setPageCount(data.pageCount || 1);
+      setRowCount(data.rowCount ?? 0);
+    } catch (e) {
+      console.error("fetchOrders error", e);
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
 
 
 
@@ -181,35 +182,98 @@ const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
    * update - merge a patch or replace an existing order by id.
    * If the item isn't present and patchOrFull includes an OrderId, add it to top.
    */
+  // const update = useCallback((orderId: number, patchOrFull: Partial<APIOrder> | APIOrder) => {
+  //   console.log("🔄 update called with:", { orderId, patchOrFull });
+
+  //   setOrders((prev) => {
+  //     console.log("🧾 Previous orders:", prev);
+
+  //     if (!prev || prev.length === 0) {
+  //       console.log("⚠️ No existing orders — adding new order");
+  //       const maybe = patchOrFull as APIOrder;
+  //       if (maybe && (maybe.OrderId || orderId)) {
+  //         const obj: APIOrder = { ...(maybe as APIOrder), OrderId: Number(maybe.OrderId ?? orderId) };
+  //         console.log("✅ Added new order (no previous):", obj);
+  //         return [obj];
+  //       }
+  //       console.log("🚫 Skipped update — invalid order data");
+  //       return prev;
+  //     }
+
+  //     const idx = prev.findIndex((p) => Number(p.OrderId) === Number(orderId));
+  //     console.log("🔍 Found order index:", idx);
+
+  //     if (idx === -1) {
+  //       console.log("⚠️ Order not found locally — maybe add as new");
+  //       const maybe = patchOrFull as APIOrder;
+  //       if (maybe && (maybe.OrderId || maybe.OrderNumber || Object.keys(maybe).length > 1)) {
+  //         const obj: APIOrder = { ...(maybe as APIOrder), OrderId: Number(maybe.OrderId ?? orderId) };
+  //         console.log("🆕 Adding missing order:", obj);
+  //         return [obj, ...prev];
+  //       }
+  //       console.log("🚫 Skipped adding — invalid data");
+  //       return prev;
+  //     }
+
+  //     const next = [...prev];
+  //     const existing = next[idx];
+  //     console.log("🧩 Existing order before update:", existing);
+
+  //     next[idx] = { ...existing, ...(patchOrFull as Partial<APIOrder>) };
+  //     console.log("✅ Updated order:", next[idx]);
+
+  //     return next;
+  //   });
+  // }, []);
+
   const update = useCallback((orderId: number, patchOrFull: Partial<APIOrder> | APIOrder) => {
+    console.log("🔄 update called with:", { orderId, patchOrFull });
+
     setOrders((prev) => {
-      if (!prev || prev.length === 0) {
-        // if no local items, optionally add the updated object if it looks like a full object
-        const maybe = patchOrFull as APIOrder;
-        if (maybe && (maybe.OrderId || orderId)) {
-          const obj: APIOrder = { ...(maybe as APIOrder), OrderId: Number(maybe.OrderId ?? orderId) };
-          return [obj];
-        }
-        return prev;
-      }
+      if (!prev || prev.length === 0) return prev;
 
-      const idx = prev.findIndex((p) => Number(p.OrderId) === Number(orderId));
-      if (idx === -1) {
-        // not found locally - if patchOrFull looks like a full object, add it
-        const maybe = patchOrFull as APIOrder;
-        if (maybe && (maybe.OrderId || maybe.OrderNumber || Object.keys(maybe).length > 1)) {
-          const obj: APIOrder = { ...(maybe as APIOrder), OrderId: Number(maybe.OrderId ?? orderId) };
-          return [obj, ...prev];
+      const next = prev.map((order) => {
+        if (Number(order.OrderId) === Number(orderId)) {
+          console.log("✅ Updating order:", { before: order, after: patchOrFull });
+          return { ...order, ...(patchOrFull as Partial<APIOrder>) };
         }
-        return prev;
-      }
+        return order;
+      });
 
-      const next = [...prev];
-      const existing = next[idx];
-      next[idx] = { ...existing, ...(patchOrFull as Partial<APIOrder>) };
+      console.log("📦 Orders after update:", next);
       return next;
     });
   }, []);
+
+
+
+const updateOrderInContext = (updatedOrder: APIOrder) => {
+  if (!updatedOrder) return;
+
+  // Normalize key casing (convert API-style to internal-style)
+  const normalized = {
+    ...updatedOrder,
+    OrderId: updatedOrder.OrderId ?? updatedOrder.orderId,
+    CustomerId: updatedOrder.CustomerId ?? updatedOrder.customerId,
+  };
+
+  console.log("Updating context for:", normalized.OrderId);
+
+  setOrders((prevOrders) =>
+    prevOrders.map((o) => {
+      if (Number(o.OrderId) === Number(normalized.OrderId)) {
+        console.log("✅ Matched order:", o.OrderId);
+        console.log("Before update CustomerId:", o.CustomerId);
+        console.log("After update CustomerId:", normalized.CustomerId);
+        return { ...o, ...normalized };
+      }
+      return o;
+    })
+  );
+};
+
+
+
 
   /**
    * forceRefresh - always reload first page (preserve current search)
@@ -234,6 +298,7 @@ const fetchOrders = useCallback(async (pageNum = 1, q?: string) => {
         push,
         update,
         forceRefresh,
+        updateOrderInContext,
       }}
     >
       {children}

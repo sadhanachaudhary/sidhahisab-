@@ -50,10 +50,11 @@ type CustomersContextValue = {
   push: (c: APICustomer) => void;
   update: (id: number, patch: Partial<APICustomer>) => void;
   remove: (predicateOrId: number | ((c: APICustomer) => boolean)) => void;
-
   // refresh helpers
   refreshIfEmpty: () => Promise<void>;
   forceRefresh: (pageNum?: number, q?: string) => Promise<void>;
+  updateCustomerInContext: (updatedCustomer: APICustomer) => void;
+
 };
 
 const CustomersContext = createContext<CustomersContextValue | undefined>(undefined);
@@ -73,56 +74,56 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   /**
    * fetchCustomers: main fetcher with pagination + search
    */
-const fetchCustomers = useCallback(
-  async (pageNum = 1, q = "") => {
-    try {
-      if (pageNum === 1) setLoadingInitial(true);
-      else setLoading(true);
+  const fetchCustomers = useCallback(
+    async (pageNum = 1, q = "") => {
+      try {
+        if (pageNum === 1) setLoadingInitial(true);
+        else setLoading(true);
 
-      const tenant = await getSelectedTenant();
-      const tenantId = tenant?.TenantID;
-      if (!tenantId) throw new Error("Missing tenant");
+        const tenant = await getSelectedTenant();
+        const tenantId = tenant?.TenantID;
+        if (!tenantId) throw new Error("Missing tenant");
 
-      const safeQ = q ? q.replace(/'/g, "''").trim() : "";
-      const additionalWhere = safeQ
-        ? `(IsDeleted LIKE '0' AND (CustomerName LIKE '%${safeQ}%' OR Email LIKE '%${safeQ}%' OR Phone LIKE '%${safeQ}%'))`
-        : `(IsDeleted LIKE '0')`;
+        const safeQ = q ? q.replace(/'/g, "''").trim() : "";
+        const additionalWhere = safeQ
+          ? `(IsDeleted LIKE '0' AND (CustomerName LIKE '%${safeQ}%' OR Email LIKE '%${safeQ}%' OR Phone LIKE '%${safeQ}%'))`
+          : `(IsDeleted LIKE '0')`;
 
-      const filterData = {
-        columns: "*",
-        pageNumber: pageNum,
-        pageSize,
-        sortData: "",
-        additionalWhere,
-        searchParams: "[]",
-        tableName: "",
-        sortBy: "DESC",
-        qID: 0,
-      };
+        const filterData = {
+          columns: "*",
+          pageNumber: pageNum,
+          pageSize,
+          sortData: "",
+          additionalWhere,
+          searchParams: "[]",
+          tableName: "",
+          sortBy: "DESC",
+          qID: 0,
+        };
 
-      const res = await inventoryService.getCustomers(filterData, tenantId);
-      const data = res?.data ?? {};
+        const res = await inventoryService.getCustomers(filterData, tenantId);
+        const data = res?.data ?? {};
 
-      const newCustomers = (data.results ?? []) as APICustomer[];
+        const newCustomers = (data.results ?? []) as APICustomer[];
 
-      setItems((prev) => {
-        if (pageNum === 1) return newCustomers;
-        const existingIds = new Set(prev.map((c) => c.CustomerId));
-        return [...prev, ...newCustomers.filter((c: APICustomer) => !existingIds.has(c.CustomerId))];
-      });
+        setItems((prev) => {
+          if (pageNum === 1) return newCustomers;
+          const existingIds = new Set(prev.map((c) => c.CustomerId));
+          return [...prev, ...newCustomers.filter((c: APICustomer) => !existingIds.has(c.CustomerId))];
+        });
 
-      setPage(data.currentPage ?? pageNum);
-      setPageCount(data.pageCount ?? 1);
-      setRowCount(data.rowCount ?? newCustomers.length);
-    } catch (err) {
-      console.error("fetchCustomers error:", err);
-    } finally {
-      setLoading(false);
-      setLoadingInitial(false);
-    }
-  },
-  [pageSize]
-);
+        setPage(data.currentPage ?? pageNum);
+        setPageCount(data.pageCount ?? 1);
+        setRowCount(data.rowCount ?? newCustomers.length);
+      } catch (err) {
+        console.error("fetchCustomers error:", err);
+      } finally {
+        setLoading(false);
+        setLoadingInitial(false);
+      }
+    },
+    [pageSize]
+  );
 
 
 
@@ -197,12 +198,27 @@ const fetchCustomers = useCallback(
   }, [items.length, fetchCustomers, search]);
 
   // load once on mount (non-blocking)
+  // load only if context is empty
   useEffect(() => {
-    (async () => {
-      await fetchCustomers(1, search);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // run once
+    refreshIfEmpty();
+  }, [refreshIfEmpty]);
+
+
+  const updateCustomerInContext = (updatedCustomer: any) => {
+    if (!updatedCustomer) return;
+    console.log("Updating context for:", updatedCustomer.CustomerId);
+    setItems((prevCustomers) =>
+      prevCustomers.map((c) => {
+        if (c.CustomerId === updatedCustomer.CustomerId) {
+          console.log("✅ Matched customer:", c.CustomerName);
+          return { ...c, ...updatedCustomer };
+        }
+        return c;
+      })
+    );
+  };
+
+
 
   const value: CustomersContextValue = {
     items,
@@ -225,6 +241,7 @@ const fetchCustomers = useCallback(
 
     refreshIfEmpty,
     forceRefresh,
+    updateCustomerInContext,
   };
 
   return <CustomersContext.Provider value={value}>{children}</CustomersContext.Provider>;

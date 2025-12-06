@@ -74,7 +74,6 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
  const updateProductInContext = (updatedProduct:any) => {
     if (!updatedProduct) return;
-
     setProducts((prevProducts) =>
       prevProducts.map((p) =>
         p.Product_Id === updatedProduct.Product_Id ? { ...p, ...updatedProduct } : p

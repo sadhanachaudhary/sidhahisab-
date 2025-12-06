@@ -28,7 +28,7 @@ type Errors = Partial<Record<
 export default function AddCustomerFormScreen() {
   const navigation = useNavigation();
   const { id } = useLocalSearchParams();
-  const { push, update, forceRefresh } = useCustomers();
+  const { push, update, forceRefresh, updateCustomerInContext } = useCustomers();
   // form state
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -88,14 +88,24 @@ export default function AddCustomerFormScreen() {
 
       if (id) {
         const res = await inventoryService.updateCustomer(id as string, formData, tenantId.TenantID);
-        const payload = res?.data ?? {};
-        const updatedCustomer = payload?.result ?? payload?.data ?? payload ?? null;
-
-        if (updatedCustomer && typeof updatedCustomer === 'object' && updatedCustomer.CustomerId) {
-          update(Number(updatedCustomer.CustomerId), updatedCustomer); // ✅ 
+        const payload = res?.status ?? {};
+        console.log('Update customer response payload:', payload);
+        if (payload === 200) {
+          update(Number(id), formData);
+          updateCustomerInContext({
+            CustomerId: Number(id),
+            CustomerName:  customerName,
+            Phone: phone,
+            Address: address,
+            Email: email,
+            GST: gst,
+            BillingAddress: billingAddress,
+            ShippingAddress: shippingAddress,
+            IsActive: isActive,
+          });
+           Alert.alert('Success', 'Customer updated successfully!');
         }
-
-        Alert.alert('Success', 'Customer updated successfully!');
+       
       } else {
         const res = await inventoryService.createCustomer(formData, tenantId.TenantID);
         const payload = res?.data ?? {};

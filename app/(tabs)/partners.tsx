@@ -231,13 +231,11 @@ export default function Partners() {
         />
       )}
 
-      <View style={styles.floatingButton1}
-      >
-        {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
+      {/* <View style={styles.floatingButton1} >
         <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
           Page {page} of {pageCount ?? "?"} - {rowCount} Customers
         </RnText>
-      </View>
+      </View> */}
 
     </View>
   );

@@ -1,6 +1,7 @@
 import { CustomersProvider } from '@/context/CustomersContext';
 import { OrdersProvider } from '@/context/OrdersContext';
 import { ProductsProvider } from '@/context/ProductsContext';
+import { ProfileProvider } from '@/context/ProfileContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
@@ -44,30 +45,33 @@ export default function RootLayout() {
     );
   }
 
- return (
-  <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-    <ProductsProvider>
+  return (
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <CustomersProvider>
-        <OrdersProvider>
-          <StatusBar style="auto" />
-          <Stack>
-            <Stack.Screen name="auth" options={{ headerShown: false }} />
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="others" options={{ headerShown: false }} />
-            <Stack.Screen name="partners" options={{ headerShown: false }} />
-            <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: false }} />
-            <Stack.Screen name="AddProductFormScreen" options={{ headerShown: false }} />
-            <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: false }} />
-            <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: false }} />
-            <Stack.Screen name="EditProfileScreen" options={{ headerShown: false }} />
-            <Stack.Screen name="CustomerDetails" options={{ headerShown: false }} />
-            <Stack.Screen name="+not-found" />
-          </Stack>
-        </OrdersProvider>
+        <ProductsProvider>
+          <OrdersProvider>
+             <ProfileProvider>
+            <StatusBar style="auto" />
+            <Stack>
+              <Stack.Screen name="auth" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="others" options={{ headerShown: false }} />
+              <Stack.Screen name="partners" options={{ headerShown: false }} />
+              <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: false }} />
+              <Stack.Screen name="AddProductFormScreen" options={{ headerShown: false }} />
+              <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: false }} />
+              <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: false }} />
+              <Stack.Screen name="EditProfileScreen" options={{ headerShown: false }} />
+              <Stack.Screen name="CustomerDetails" options={{ headerShown: false }} />
+              <Stack.Screen name="+not-found" />
+            </Stack>
+            </ProfileProvider>
+          </OrdersProvider>
+        </ProductsProvider>
       </CustomersProvider>
-    </ProductsProvider>
-  </ThemeProvider>
-);
 
-  
+    </ThemeProvider>
+  );
+
+
 }

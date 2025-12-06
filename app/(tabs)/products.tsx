@@ -216,7 +216,7 @@ export default function Products() {
       {showSkeleton ? (
         <SkeletonList count={6} />
       ) : (
-        <>
+        // <>
           <FlatList
             ref={flatListRef}
             data={listData}
@@ -246,14 +246,13 @@ export default function Products() {
               ) : null
             }
           />
-          <View style={styles.floatingButton1}
-          >
-            {/* {loading && <ActivityIndicator size="small" color="#000" />} */}
-            <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
-              Page {currentPage} of {pageCount ?? "?"}
-            </RnText>
-          </View>
-        </>
+
+          // <View style={styles.floatingButton1} >
+          //   <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
+          //     Page {currentPage} of {pageCount ?? "?"}
+          //   </RnText>
+          // </View>
+        // </>
       )}
     </View>
   );

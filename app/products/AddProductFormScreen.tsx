@@ -113,23 +113,18 @@ export default function AddProductFormScreen() {
           payload?.result ?? payload?.data ?? payload?.updated ?? payload ?? null;
 
         if (updatedItem) {
-          if (updatedItem) {
-            // update locally so product list updates instantly
-            updateProductInContext({
-              Product_Id: Number(updatedItem.Product_Id || updatedItem.ProductId || productId),
-              Product_Name: form.Name,
-              Product_Price: form.Price,
-              Product_Description: form.Description,
-              Inventory_Quantity: form.Quantity,
-              Product_IsActive: form.isActive,
-              HSNCode: form.hsnCode,
-              // CategoryId: form.CategoryId,
-              // MainUnit: form.MainUnit,
-            });
-          } else {
-            // fallback if API didn’t return the item
-            await forceRefresh();
-          }
+          updateProductInContext({
+            Product_Id: Number(updatedItem.Product_Id || updatedItem.ProductId || productId),
+            Product_Name: form.Name,
+            Product_Price: form.Price,
+            Product_Description: form.Description,
+            Inventory_Quantity: form.Quantity,
+            Product_IsActive: form.isActive,
+            HSNCode: form.hsnCode,
+            // CategoryId: form.CategoryId,
+            // MainUnit: form.MainUnit,
+          });
+
         } else {
           await forceRefresh(); // fallback if API didn’t return product
         }

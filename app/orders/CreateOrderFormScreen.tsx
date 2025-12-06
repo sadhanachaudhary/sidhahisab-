@@ -220,7 +220,7 @@ const normalizeOrderRow = (it: any): OrderRow => {
 };
 /** ================== Screen ================== */
 export default function CreateOrderFormScreen() {
-    const {push, update, forceRefresh } = useOrders();
+  const { push, update, forceRefresh, updateOrderInContext } = useOrders();
 
   const navigation = useNavigation();
   const [categoriesList, setCategoriesList] = useState<{ categoryId: number; name: string }[]>([]);
@@ -380,43 +380,6 @@ export default function CreateOrderFormScreen() {
   const [status, setStatus] = useState<OrderStatus>("Draft");
   // inside component state
   const [unitsList, setUnitsList] = useState<Unit[]>([]);
-  useLayoutEffect(() => {
-    navigation.setOptions({
-
-      title: isEdit ? "Edit Order" : "Create New Order",
-      headerStyle: { backgroundColor: Colors.dark.primary },
-      headerTintColor: Colors.dark.white,
-      headerRight: () => (
-        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18, borderColor: Colors.dark.white, }}>
-          <TouchableOpacity
-            onPress={handleSave}
-            disabled={saving}
-            style={{
-              width: '100%',
-              marginRight: 12,
-              backgroundColor: Colors.light.primary,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              borderRadius: 18,
-              opacity: saving ? 0.7 : 1,
-
-            }}
-            activeOpacity={0.85}
-          >
-            {saving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={{ color: "#fff", fontWeight: "800" }}>
-                {isEdit ? "Update Order" : "Save Order"}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      ),
-
-
-    });
-  }, [navigation, isEdit]);
 
   // Base lists
   const [customers, setCustomers] = useState<APICustomer[]>([]);
@@ -779,99 +742,141 @@ export default function CreateOrderFormScreen() {
     },
     [customer, orderDate, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms]
   );
-const handleSave = async () => {
-  if (!customer) return Alert.alert("Validation", "Please select a customer");
-  if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
+  const handleSave = async () => {
+    console.log("Saving order...", { customer, orderProducts });
+    if (!customer) return Alert.alert("Validation", "Please select a customer");
+    if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
 
-  try {
-    setSaving(true);
-    const tenant = await getSelectedTenant();
-    const tenantId = tenant?.TenantID;
-    console.log("TenentId", tenantId);
+    try {
+      setSaving(true);
+      const tenant = await getSelectedTenant();
+      const tenantId = tenant?.TenantID;
+      console.log("TenentId", tenantId);
 
-    // helper: try to pull meaningful order obj from various response shapes
-    const extractOrderObject = (res: any) => {
-      if (!res) return null;
-      const payload = res?.data ?? res;
-      // common shapes: { result: {...} } or { data: {...} } or the object itself, or array
-      const cand =
-        payload?.result ??
-        payload?.data ??
-        payload?.created ??
-        payload?.updated ??
-        payload ??
-        null;
+      // helper: try to pull meaningful order obj from various response shapes
+      const extractOrderObject = (res: any) => {
+        if (!res) return null;
 
-      if (Array.isArray(cand) && cand.length > 0) return cand[0];
-      return cand;
-    };
 
-    // helper: get numeric id from object
-    const getOrderIdFromObj = (obj: any) => {
-      if (!obj) return 0;
-      return Number(obj?.OrderId ?? obj?.orderId ?? obj?.id ?? 0) || 0;
-    };
+        const data = res?.data ?? res;
 
-    if (isEdit && editOrderId) {
-      const payload = buildUpdatePayload(editOrderId);
-      console.log("Order payload data logging...", payload);
-      const res = await orderService.updateOrder(tenantId, String(editOrderId), payload);
-      console.log("Order updated...", res);
+        if (data?.orderId || data?.OrderId) return data;
 
-      // Try to extract updated order object
-      const updatedObj = extractOrderObject(res);
-      const updatedId = getOrderIdFromObj(updatedObj) || editOrderId;
+        const cand =
+          data?.result ??
+          data?.data ??
+          data?.created ??
+          data?.updated ??
+          null;
 
-      if (updatedObj && updatedId) {
-        // ensure OrderId is numeric and present on object
-        const normalized = { ...(updatedObj as any), OrderId: updatedId };
-        update(updatedId, normalized);
-      } else {
-        // fallback: reload the first page
-        await forceRefresh();
+        if (Array.isArray(cand)) return cand[0] ?? null;
+        if (cand && (cand.orderId || cand.OrderId)) return cand;
+
+        return null;
+      };
+
+      const getOrderIdFromObj = (obj: any) => {
+        if (!obj) return 0;
+        // Normalize order id from multiple possible keys
+        return Number(obj.OrderId ?? obj.orderId ?? obj.ID ?? obj.id ?? 0);
+      };
+
+
+      if (isEdit && editOrderId) {
+        const payload = buildUpdatePayload(editOrderId);
+        console.log("📦 Order payload sending...", payload);
+
+        const res = await orderService.updateOrder(tenantId, String(editOrderId), payload);
+        console.log("✅ Order updated response:", res.data);
+
+        const updatedObj = extractOrderObject(res);
+        const updatedId = getOrderIdFromObj(updatedObj) || editOrderId;
+
+        if (updatedObj && updatedId) {
+          const normalized = { ...(updatedObj as any), OrderId: Number(updatedId) };
+          console.log("🔄 Updating order in context:", normalized);
+          updateOrderInContext(normalized);
+        } else {
+          console.warn("⚠️ Could not extract updated order. Falling back to refresh.");
+          await forceRefresh();
+        }
+
+        Alert.alert("Success", "Order updated successfully.");
+      }
+      else {
+        const payload = buildCreatePayload();
+        console.log("Order payload data logging...", payload);
+        const res = await orderService.requestOrder(tenantId, payload);
+        console.log("Order Created...", res);
+
+        // Try to extract created order object
+        const createdObj = extractOrderObject(res);
+        const createdId = getOrderIdFromObj(createdObj);
+
+        if (createdObj && createdId) {
+          const normalized = { ...(createdObj as any), OrderId: createdId };
+          // push new order into top of list (optimistic)
+          push(normalized);
+        } else {
+          // If server didn't return the object/ID — refresh list to pick it up
+          await forceRefresh();
+        }
+
+        Alert.alert("Success", "Order created successfully.");
       }
 
-      Alert.alert("Success", "Order updated successfully.");
-    } else {
-      const payload = buildCreatePayload();
-      console.log("Order payload data logging...", payload);
-      const res = await orderService.requestOrder(tenantId, payload);
-      console.log("Order Created...", res);
-
-      // Try to extract created order object
-      const createdObj = extractOrderObject(res);
-      const createdId = getOrderIdFromObj(createdObj);
-
-      if (createdObj && createdId) {
-        const normalized = { ...(createdObj as any), OrderId: createdId };
-        // push new order into top of list (optimistic)
-        push(normalized);
-      } else {
-        // If server didn't return the object/ID — refresh list to pick it up
-        await forceRefresh();
-      }
-
-      Alert.alert("Success", "Order created successfully.");
+      // navigate back after success
+      // @ts-ignore
+      navigation.goBack();
+    } catch (err: any) {
+      console.error("Save error:", err?.response?.data || err?.message || err);
+      Alert.alert(
+        "Error",
+        err?.response?.data?.message ||
+        err?.response?.data?.title ||
+        err?.message ||
+        (isEdit ? "Failed to update order." : "Failed to create order.")
+      );
+    } finally {
+      setSaving(false);
     }
+  };
 
-    // navigate back after success
-    // @ts-ignore
-    navigation.goBack();
-  } catch (err: any) {
-    console.error("Save error:", err?.response?.data || err?.message || err);
-    Alert.alert(
-      "Error",
-      err?.response?.data?.message ||
-      err?.response?.data?.title ||
-      err?.message ||
-      (isEdit ? "Failed to update order." : "Failed to create order.")
-    );
-  } finally {
-    setSaving(false);
-  }
-};
+ useLayoutEffect(() => {
+    navigation.setOptions({
+      title: isEdit ? "Update Order" : "Add New Order",
+      headerStyle: { backgroundColor: Colors.dark.primary },
+      headerTintColor: Colors.dark.white,
+      headerRight: () => (
+        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18 }}>
+          <TouchableOpacity
+            onPress={handleSave}
+            disabled={saving}
+            style={{
+              width: '100%',
+              marginRight: 12,
+              backgroundColor: Colors.light.primary,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 18,
+              opacity: saving ? 0.7 : 1,
+            }}
+            activeOpacity={0.85}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={{ color: "#fff", fontWeight: "800" }}>
+                {isEdit ? "Update Order" : "Save Order"}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ),
+    });
+  }, [navigation, isEdit, handleSave, saving]);
 
-
+  
   const [editVisible, setEditVisible] = useState(false);
   const [editRowId, setEditRowId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<OrderRow>>({});
@@ -920,7 +925,7 @@ const handleSave = async () => {
 
   if (initializing) {
     return (
-     <OrderForSkeletonList/>
+      <OrderForSkeletonList />
     );
   }
 
@@ -941,6 +946,8 @@ const handleSave = async () => {
 
 
 
+  
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollContainer>
@@ -955,6 +962,7 @@ const handleSave = async () => {
             onSelect={(name) => {
               const sel = customers.find(c => (c.CustomerName ?? "") === name);
               if (sel) {
+                console.log("Selected customer:", sel);
                 setCustomer(sel.CustomerId);
                 setCustomerQuery(name);
                 setBillingAddress(sel.BillingAddress ?? billingAddress);
@@ -1097,7 +1105,7 @@ const handleSave = async () => {
                   <View style={{ height: 8 }} />
                   <CustomInput placeholder="Value" value={String(item.value)} onChangeText={(t) => updateCustomLabelField(item.id, "value", t)} />
                   <View style={styles.rowBetween}>
-                    <TouchableOpacity onPress={() => removeCustomLabel(item.id)} style={styles.removeBtn}>
+                    <TouchableOpacity onPress={() => removeCustomLabel(item.id)} style={[styles.removeBtn, { marginTop: 8 }]}>
                       <Text style={styles.removeBtnText}>Remove</Text>
                     </TouchableOpacity>
                     {customLabels[customLabels.length - 1].id === item.id && (
@@ -1141,7 +1149,7 @@ const handleSave = async () => {
                   )}
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.actionBtn}  onPress={toggleSummary}>
+                <TouchableOpacity style={styles.actionBtn} onPress={toggleSummary}>
                   <MaterialIcons name="expand-more" size={26} color="#fff" />
                 </TouchableOpacity>
               </View>
@@ -1660,7 +1668,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     borderWidth: 1,
-    borderColor:Colors.dark.white
+    borderColor: Colors.dark.white
   },
   saveBtnText: {
     color: "#fff",
