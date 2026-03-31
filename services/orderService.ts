@@ -78,6 +78,15 @@ class orderService {
         return api.delete(`/order-service/api/Order/${orderId}`);
     }
 
+    updateOrderStatus(tenantId: string, orderId: string, status: string) {
+        return api.put(`/order-service/api/Order/${orderId}/status`, { status }, {
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                "X-Tenant-ID": tenantId,
+            },
+        });
+    }
 }
 
 export default new orderService();

@@ -36,7 +36,7 @@ const OtpScreen = () => {
   const handleVerifyOtp = () => {
     if (otp === '123456') {
       Alert.alert('Success', `Logged in as ${phone}`);
-      // router.push({ pathname: '/orders' });
+       router.replace('/(tabs)/home');
     } else {
       Alert.alert('Invalid OTP', 'Please enter correct OTP');
     }
@@ -178,8 +178,9 @@ const styles = StyleSheet.create({
   },
   signInText: {
     fontSize: 16,
-    color: '#bbb',
+    color: '#666',
     marginBottom: 16,
+    fontWeight: '600',
   },
   inputRow: {
     flexDirection: 'row',

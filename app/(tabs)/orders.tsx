@@ -79,14 +79,15 @@ const formatDate = (iso?: string | null) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
 
-  return d.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true, // show AM/PM
-  });
+  const day = d.getDate().toString().padStart(2, "0");
+  const month = d.toLocaleString("en-IN", { month: "short" });
+  const year = d.getFullYear();
+  const hours = d.getHours();
+  const minutes = d.getMinutes().toString().padStart(2, "0");
+  const ampm = hours >= 12 ? "PM" : "AM";
+  const formattedHours = (hours % 12 || 12).toString().padStart(2, "0");
+
+  return `${day}-${month}-${year} ${formattedHours}:${minutes} ${ampm}`;
 };
 
 
@@ -120,7 +121,7 @@ const paymentChip = (s?: string | null) => {
 
 export default function Orders() {
   const router = useRouter();
-  const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, deleteOrder } = useOrders();
+  const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, deleteOrder, update } = useOrders();
 
 
   useFocusEffect(
@@ -132,15 +133,36 @@ export default function Orders() {
 
   // client-side filtered view is not required now — server returns filtered results
   const filtered = useMemo(() => {
-    // If you still want a client-side quick search fallback:
     const q = search.trim().toLowerCase();
-    if (!q) return orders;
-    return orders.filter((o) => {
-      const c = (o.CustomerName || String(o.CustomerId || "")).toLowerCase();
-      const n = (o.OrderNumber || "").toLowerCase();
-      return c.includes(q) || n.includes(q);
+    let base = q 
+      ? orders.filter((o) => {
+          const c = (o.CustomerName || String(o.CustomerId || "")).toLowerCase();
+          const n = (o.OrderNumber || "").toLowerCase();
+          return c.includes(q) || n.includes(q);
+        })
+      : orders;
+    
+    // Issue 10: Local sorting as fallback (latest first)
+    return [...base].sort((a, b) => {
+      const da = new Date(a.OrderDate || 0).getTime();
+      const db = new Date(b.OrderDate || 0).getTime();
+      return db - da;
     });
   }, [orders, search]);
+
+  const updateStatus = async (orderId: number, newStatus: string) => {
+    try {
+      const tenant = await getSelectedTenant();
+      const res = await orderService.updateOrderStatus(tenant.TenantID, String(orderId), newStatus);
+      if (res.status === 200 || res.status === 204) {
+        update(orderId, { Status: newStatus });
+        Alert.alert("Success", `Order status updated to ${newStatus}`);
+      }
+    } catch (e) {
+      console.error("Update status error:", e);
+      Alert.alert("Error", "Failed to update status");
+    }
+  };
 
   const handleDelete = async (orderId: number) => {
     try {
@@ -280,9 +302,20 @@ export default function Orders() {
 
           {/* Row 2: meta */}
           <View style={styles.metaRow}>
-            <View style={[styles.chip, { backgroundColor: sChip.bg }]}>
+            <TouchableOpacity 
+              style={[styles.chip, { backgroundColor: sChip.bg }]}
+              onPress={() => {
+                // Issue 13: Quick Status Update
+                Alert.alert("Update Status", "Choose new status:", [
+                  { text: "Draft", onPress: () => updateStatus(item.OrderId, "Draft") },
+                  { text: "Confirmed", onPress: () => updateStatus(item.OrderId, "Confirmed") },
+                  { text: "Cancelled", onPress: () => updateStatus(item.OrderId, "Cancelled") },
+                  { text: "Cancel", style: "cancel" }
+                ]);
+              }}
+            >
               <RnText style={[styles.chipText, { color: sChip.fg }]}>{sChip.text}</RnText>
-            </View>
+            </TouchableOpacity>
             {!!item.TokenNo && (
               <View style={styles.metaItem}>
                 <MaterialIcons name="confirmation-number" size={14} color="#64748b" />
@@ -355,12 +388,30 @@ export default function Orders() {
       {/* Controls */}
       <View style={styles.controls}>
         <View style={styles.searchRow}>
+          {search.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => onSearchChange("")}
+              style={{ position: 'absolute', left: 12, zIndex: 1 }}
+            >
+              <MaterialIcons name="arrow-back" size={20} color={Colors.light.primary} />
+            </TouchableOpacity>
+          ) : (
+            <MaterialIcons name="search" size={20} color="#94a3b8" style={{ position: 'absolute', left: 12, zIndex: 1 }} />
+          )}
           <TextInput
-            placeholder="Search by Customer or Order Number..."
+            placeholder="Search orders..."
             value={search}
             onChangeText={onSearchChange}
-            style={styles.searchInput}
+            style={[styles.searchInput, { paddingLeft: 40, paddingRight: 40 }]}
           />
+          {search.length > 0 && (
+            <TouchableOpacity
+              onPress={() => onSearchChange("")}
+              style={{ position: "absolute", right: 12, zIndex: 1 }}
+            >
+              <MaterialIcons name="close" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -371,8 +422,18 @@ export default function Orders() {
         contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
         ListEmptyComponent={
           loading ? null : (
-            <View style={styles.noDataContainer}>
-              <RnText style={styles.noDataText}>No orders found</RnText>
+            <View style={styles.emptyRow}>
+              <MaterialIcons name="inventory" size={48} color="#cbd5e1" />
+              <RnText style={styles.emptyTitle}>No orders found</RnText>
+              <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
+              {search.length > 0 && (
+                <TouchableOpacity 
+                  onPress={() => onSearchChange("")}
+                  style={styles.clearSearchBtn}
+                >
+                  <RnText style={styles.clearSearchText}>Clear Search</RnText>
+                </TouchableOpacity>
+              )}
             </View>
           )
         }
@@ -521,8 +582,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   searchBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  noDataContainer: { alignItems: "center", justifyContent: "center", padding: 40 },
-  noDataText: { fontSize: 14, color: "#999" },
+  emptyRow: { alignItems: "center", marginTop: 60, paddingHorizontal: 20 },
+  emptyTitle: { color: "#64748b", fontSize: 16, fontWeight: "700", marginTop: 12 },
+  emptyText: { color: "#94a3b8", fontSize: 14, textAlign: "center", marginTop: 4 },
+  clearSearchBtn: {
+    marginTop: 20,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  clearSearchText: { color: "#fff", fontWeight: "700" },
 
   floatingButton: {
     position: "absolute",

@@ -45,14 +45,16 @@ const LoginWithPhoneScreen = () => {
         <Text style={styles.title}>sidhahisab</Text>
         <Text style={styles.subtitle}>Welcome</Text>
 
-        <Text style={styles.sectionTitle}>Sign in</Text>
-
+        <Text style={styles.fieldLabel}>Mobile Number</Text>
         <TextInput
           style={[styles.input, error ? styles.inputError : null]}
-          placeholder="Enter Email or Mobile Number"
+          placeholder="Enter Mobile Number"
           keyboardType="phone-pad"
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={(t) => {
+            setPhone(t);
+            if (error) setError('');
+          }}
           maxLength={10}
         />
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -119,9 +121,17 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     alignSelf: 'flex-start',
+    fontSize: 18,
+    color: '#999',
+    marginBottom: 12,
+    fontWeight: '700',
+  },
+  fieldLabel: {
+    alignSelf: 'flex-start',
     fontSize: 14,
-    color: '#ccc',
-    marginBottom: 6,
+    color: '#666',
+    marginBottom: 4,
+    fontWeight: '600',
   },
   input: {
     height: 48,

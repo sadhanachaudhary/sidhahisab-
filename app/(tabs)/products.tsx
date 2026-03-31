@@ -4,7 +4,7 @@ import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import { useProducts } from "@/context/ProductsContext";
 import { hp, wp } from "@/utils/Dimensions";
-import { Entypo, MaterialIcons } from "@expo/vector-icons";
+import { Entypo, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -111,6 +111,7 @@ export default function Products() {
                 {item.Category_Name}
               </RnText>
             )}
+
             {!!item.Product_Description && item.Product_Description !== "null" && (
               <RnText style={styles.productDesc} numberOfLines={2}>
                 {item.Product_Description}
@@ -197,13 +198,32 @@ export default function Products() {
       </TouchableOpacity>
 
       {/* Search */}
-      <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
+      <View style={styles.searchContainer}>
+        {localSearch.length > 0 ? (
+          <TouchableOpacity
+            onPress={() => onSearchChange("")}
+            style={styles.searchIcon}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.light.primary} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="search" size={18} color="#94a3b8" style={styles.searchIcon} />
+        )}
         <TextInput
-          placeholder="Search by Product or Category"
+          placeholder="Search products..."
           style={styles.searchInput}
           value={localSearch}
           onChangeText={onSearchChange}
+          placeholderTextColor="#94a3b8"
         />
+        {localSearch.length > 0 && (
+          <TouchableOpacity
+            onPress={() => onSearchChange("")}
+            style={styles.clearButton}
+          >
+            <Ionicons name="close-circle" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+        )}
       </View>
       {searching && (
         <View style={{ paddingVertical: 10 }}>
@@ -228,7 +248,17 @@ export default function Products() {
             renderItem={renderItem}
             ListEmptyComponent={
               <View style={styles.emptyRow}>
-                <RnText style={styles.emptyText}>No products found</RnText>
+                <MaterialIcons name="search-off" size={48} color="#cbd5e1" />
+                <RnText style={styles.emptyTitle}>No products found</RnText>
+                <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
+                {localSearch.length > 0 && (
+                  <TouchableOpacity 
+                    onPress={() => onSearchChange("")}
+                    style={styles.clearSearchBtn}
+                  >
+                    <RnText style={styles.clearSearchText}>Clear Search</RnText>
+                  </TouchableOpacity>
+                )}
               </View>
             }
             contentContainerStyle={styles.listContainer}
@@ -299,6 +329,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   priceText: { fontSize: 16, fontWeight: "800", color: Colors.light.primary },
+  metaText: { fontSize: 12, color: "#64748b", maxWidth: "88%" },
 
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   badgeText: { fontSize: 11, fontWeight: "700" },
@@ -338,6 +369,24 @@ const styles = StyleSheet.create({
   },
   chipValue: { fontSize: 12, color: "#111827", fontWeight: "600" },
 
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  searchIcon: {
+    position: "absolute",
+    left: 28,
+    zIndex: 1,
+  },
+  clearButton: {
+    padding: 4,
+    position: "absolute",
+    right: 28,
+    zIndex: 1,
+  },
   // Header & Search
   topBar: {
     flexDirection: "row",
@@ -351,7 +400,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#d1d5db",
     borderRadius: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 38,
     backgroundColor: "#f9fafb",
     fontSize: 14,
     color: "#111827",
@@ -400,8 +449,17 @@ const styles = StyleSheet.create({
   },
 
   // Empty
-  emptyRow: { alignItems: "center", marginTop: 20 },
-  emptyText: { color: "#999", fontSize: 14, fontStyle: "italic" },
+  emptyRow: { alignItems: "center", marginTop: 60, paddingHorizontal: 20 },
+  emptyTitle: { color: "#64748b", fontSize: 16, fontWeight: "700", marginTop: 12 },
+  emptyText: { color: "#94a3b8", fontSize: 14, textAlign: "center", marginTop: 4 },
+  clearSearchBtn: {
+    marginTop: 20,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  clearSearchText: { color: "#fff", fontWeight: "700" },
   // Pagination
   pagination: {
     paddingHorizontal: 16,

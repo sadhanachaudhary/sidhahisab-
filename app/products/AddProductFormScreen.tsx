@@ -341,8 +341,7 @@ export default function AddProductFormScreen() {
 
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollContainer>
+    <ScrollContainer>
 
 
         <View style={styles.container}>
@@ -476,7 +475,6 @@ export default function AddProductFormScreen() {
           <View style={{ height: 48 }} />
         </View>
       </ScrollContainer>
-    </KeyboardAvoidingView>
   );
 }
 

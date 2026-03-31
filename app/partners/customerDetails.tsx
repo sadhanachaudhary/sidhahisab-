@@ -29,14 +29,19 @@ type Txn = {
   Balance?: number | null;
 };
 
-const money = (n?: number | null) =>
-  Number.isFinite(Number(n)) ? `₹ ${Number(n).toFixed(2)}` : '₹ 0.00';
+function money(n?: number | null) {
+  if (typeof n !== "number" || Number.isNaN(n)) return "₹0.00";
+  return `₹${n.toFixed(2)}`;
+}
 
 const fmtDate = (iso?: string | null) => {
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return String(iso);
-  return d.toLocaleDateString();
+  const day = d.getDate().toString().padStart(2, '0');
+  const month = d.toLocaleString('en-IN', { month: 'short' });
+  const year = d.getFullYear();
+  return `${day}-${month}-${year}`;
 };
 
 const get = (obj: any, ...keys: string[]) =>
@@ -187,25 +192,22 @@ Balance: ${money(totals.balance)}`;
       <ScrollContainer>
         <ScrollView style={styles.container}>
 
-          {/* -------- Basic Info -------- */}
           <View style={styles.card}>
-            <RnText style={styles.h2}>Showing Results for : {name}</RnText>
-            {/* {renderField('Name', name)} */}
-            {/* {renderField('Phone', phone)}
-            {renderField('Email', email)} */}
-            {/* {renderField('GST No', gst)}
-            {renderField('Active', isActive)}
+            <RnText style={styles.h2}>Results for: {name}</RnText>
+            {renderField('Phone', phone)}
+            {renderField('Email', email)}
+            {renderField('GST No', gst)}
+            {renderField('Status', isActive === 'Yes' ? 'Active' : 'Inactive')}
             {renderField('Created', createdDate)}
-            {renderField('Updated', updatedDate)} */}
           </View>
 
           {/* -------- Addresses -------- */}
-          {/* <View style={styles.card}>
+          <View style={styles.card}>
             <RnText style={styles.h2}>Addresses</RnText>
             {renderField('Address', address)}
-            {renderField('Billing Address', billingAddress)}
-            {renderField('Shipping Address', shippingAddress)}
-          </View> */}
+            {renderField('Billing', billingAddress)}
+            {renderField('Shipping', shippingAddress)}
+          </View>
 
           {/* -------- Transactions -------- */}
           <View style={styles.card}>

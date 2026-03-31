@@ -155,8 +155,9 @@ const styles = StyleSheet.create({
   sectionTitle: {
     alignSelf: 'flex-start',
     fontSize: 14,
-    color: '#ccc',
+    color: '#666',
     marginBottom: 6,
+    fontWeight: '600',
   },
   input: {
     height: 48,

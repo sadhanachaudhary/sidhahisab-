@@ -112,7 +112,7 @@ export default function Partners() {
             {!!item.GST && (
               <>
                 <RnText style={styles.dot}>•</RnText>
-                <MaterialCommunityIcons name="calendar-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                <MaterialCommunityIcons name="identifier" size={14} color="#64748b" style={{ marginRight: 4 }} />
                 <RnText style={styles.metaText} numberOfLines={1}>
                   GST: {item.GST}
                 </RnText>
@@ -189,13 +189,33 @@ export default function Partners() {
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
-      <View style={[styles.topBar, { paddingHorizontal: 16 }]}>
+      {/* Search */}
+      <View style={styles.searchContainer}>
+        {search.length > 0 ? (
+          <TouchableOpacity
+            onPress={() => onSearchChange("")}
+            style={styles.searchIcon}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.light.primary} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="search" size={18} color="#94a3b8" style={styles.searchIcon} />
+        )}
         <TextInput
-          placeholder="Search by name, email or phone"
+          placeholder="Search partners..."
           style={styles.searchInput}
           value={search}
           onChangeText={onSearchChange}
+          placeholderTextColor="#94a3b8"
         />
+        {search.length > 0 && (
+          <TouchableOpacity
+            onPress={() => onSearchChange("")}
+            style={styles.clearButton}
+          >
+            <Ionicons name="close-circle" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+        )}
       </View>
 
       {loadingInitial ? (
@@ -221,10 +241,18 @@ export default function Partners() {
           }
           ListEmptyComponent={
             !loading && listData.length === 0 ? (
-              <View style={{ paddingVertical: 40, alignItems: "center" }}>
-                <RnText style={{ color: "black", fontSize: 16 }}>
-                  No customers found
-                </RnText>
+              <View style={styles.emptyRow}>
+                <MaterialIcons name="person-off" size={48} color="#cbd5e1" />
+                <RnText style={styles.emptyTitle}>No partners found</RnText>
+                <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
+                {search.length > 0 && (
+                  <TouchableOpacity 
+                    onPress={() => onSearchChange("")}
+                    style={styles.clearSearchBtn}
+                  >
+                    <RnText style={styles.clearSearchText}>Clear Search</RnText>
+                  </TouchableOpacity>
+                )}
               </View>
             ) : null
           }
@@ -243,6 +271,24 @@ export default function Partners() {
 
 /* ---------------- styles (unchanged) ---------------- */
 const styles = StyleSheet.create({
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  searchIcon: {
+    position: "absolute",
+    left: 28,
+    zIndex: 1,
+  },
+  clearButton: {
+    padding: 4,
+    position: "absolute",
+    right: 28,
+    zIndex: 1,
+  },
   topBar: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -257,7 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#d1d5db",
     borderRadius: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 38,
     backgroundColor: "#f9fafb",
     fontSize: 14,
     color: "#111827",
@@ -316,8 +362,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   // Empty
-  emptyRow: { alignItems: 'center', marginTop: 24 },
-  emptyText: { color: '#999', fontSize: 14, fontStyle: 'italic' },
+  emptyRow: { alignItems: "center", marginTop: 60, paddingHorizontal: 20 },
+  emptyTitle: { color: "#64748b", fontSize: 16, fontWeight: "700", marginTop: 12 },
+  emptyText: { color: "#94a3b8", fontSize: 14, textAlign: "center", marginTop: 4 },
+  clearSearchBtn: {
+    marginTop: 20,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  clearSearchText: { color: "#fff", fontWeight: "700" },
   // Pagination
   pagination: {
     paddingHorizontal: 16,
