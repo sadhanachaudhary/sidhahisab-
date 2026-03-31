@@ -277,10 +277,11 @@ export default function AddCustomerFormScreen() {
           <Field
             label="Phone"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={(t) => setPhone(t.replace(/[^0-9]/g, ''))}
             error={errors.phone}
-            placeholder="+91 98765 43210"
+            placeholder="10 digit phone number"
             keyboardType="phone-pad"
+            maxLength={10}
             disabled={disabled}
           />
           <Field

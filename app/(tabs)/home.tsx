@@ -138,8 +138,9 @@ export default function Home() {
       <TouchableOpacity
         style={styles.floatingButton}
         onPress={() => setModalVisible(true)}
+        activeOpacity={0.9}
       >
-        <Entypo name="plus" size={24} color="#fff" />
+        <Entypo name="plus" size={28} color="#fff" />
       </TouchableOpacity>
 
       <ScrollContainer>
@@ -156,7 +157,7 @@ export default function Home() {
 
         {/* Charts */}
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
-          <RnText style={{ fontSize: 16, fontWeight: "bold", marginBottom: 8 }}>
+          <RnText style={{ fontSize: 16, fontWeight: "700", color: "#1e293b" }}>
             Sales Trend
           </RnText>
           <LineChart
@@ -176,7 +177,7 @@ export default function Home() {
               labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
             }}
             bezier
-            style={{ borderRadius: 8,width:'100%' }}
+            style={{ borderRadius: 12, marginVertical: 8, alignSelf: 'center' }}
           />
 
           <RnText style={{ fontSize: 16, fontWeight: "bold", marginVertical: 8 }}>
@@ -216,7 +217,7 @@ export default function Home() {
                     if (action.title === 'New Sales Order') {
                       router.push('/orders/CreateOrderFormScreen');
                     } else if (action.title === 'Add Customer') {
-                         router.push('/partners/AddCustomerFormScreen');
+                      router.push('/partners/AddCustomerFormScreen');
                     } else if (action.title === 'Add Product') {
                       router.push('/products/AddProductFormScreen');
                     }

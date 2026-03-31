@@ -1,27 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View } from 'react-native';
 
-interface CustomInputProps {
+interface CustomInputProps extends TextInputProps {
   iconName?: keyof typeof MaterialCommunityIcons.glyphMap;
-  placeholder?: string;
-  value?: string;
-  onChangeText?: (text: string) => void;
-  secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad' | 'number-pad';
-  multiline?: boolean;
-  style?: object;
 }
 
 export default function CustomInput({
   iconName,
-  placeholder,
-  value,
-  onChangeText,
   secureTextEntry = false,
-  keyboardType = 'default',
   multiline = false,
   style,
+  ...rest
 }: CustomInputProps) {
   const [secure, setSecure] = useState(secureTextEntry);
 
@@ -33,13 +23,10 @@ export default function CustomInput({
 
       <TextInput
         style={[styles.input, multiline && styles.textArea]}
-        placeholder={placeholder}
         secureTextEntry={secure}
-        value={value}
-        onChangeText={onChangeText}
-        keyboardType={keyboardType}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
+        {...rest}
       />
 
       {secureTextEntry && (

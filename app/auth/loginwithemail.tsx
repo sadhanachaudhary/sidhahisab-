@@ -121,30 +121,36 @@ const LoginWithEmail = () => {
 
           <Text style={styles.sectionTitle}>Sign in</Text>
 
-          <View style={styles.inputContainer}>
-            <FontAwesome name="user" size={18} color="#555" style={styles.icon} />
-            <TextInput
-              style={styles.input}
-              placeholder=" Username"
-              keyboardType="default"
-              // maxLength={10}
-              value={userName}
-              onChangeText={setUserName}
-            />
+          <View style={{ width: '100%', marginBottom: 12 }}>
+            <Text style={styles.fieldLabel}>Email or Username</Text>
+            <View style={styles.inputContainer}>
+              <FontAwesome name="user" size={18} color="#555" style={styles.icon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Email or Username"
+                keyboardType="email-address"
+                value={userName}
+                autoCapitalize="none"
+                onChangeText={setUserName}
+              />
+            </View>
           </View>
 
-          <View style={styles.inputContainer}>
-            <MaterialCommunityIcons name="lock" size={18} color="#555" style={styles.icon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              secureTextEntry={secure}
-              value={password}
-              onChangeText={setPassword}
-            />
-            <TouchableOpacity onPress={() => setSecure(!secure)}>
-              <Text style={styles.showText}>{secure ? 'SHOW' : 'HIDE'}</Text>
-            </TouchableOpacity>
+          <View style={{ width: '100%', marginBottom: 8 }}>
+            <Text style={styles.fieldLabel}>Password</Text>
+            <View style={styles.inputContainer}>
+              <MaterialCommunityIcons name="lock" size={18} color="#555" style={styles.icon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                secureTextEntry={secure}
+                value={password}
+                onChangeText={setPassword}
+              />
+              <TouchableOpacity onPress={() => setSecure(!secure)}>
+                <Text style={styles.showText}>{secure ? 'SHOW' : 'HIDE'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -278,7 +284,15 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     fontSize: 18,
     color: '#999',
-    marginBottom: 6,
+    marginBottom: 12,
+    fontWeight: '700',
+  },
+  fieldLabel: {
+    alignSelf: 'flex-start',
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 4,
+    fontWeight: '600',
   },
   inputContainer: {
     flexDirection: 'row',

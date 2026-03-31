@@ -26,7 +26,7 @@ const AutocompleteInput: React.FC<Props> = ({
   rightIconName,
   onRightIconPress,
   disabled = false,
-  maxItems = 15,
+  maxItems = 50,
 }) => {
   const [open, setOpen] = React.useState(false);
 

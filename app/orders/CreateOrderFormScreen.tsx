@@ -24,10 +24,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   UIManager,
   View
 } from "react-native";
+import { useProfile } from "@/context/ProfileContext";
 
 
 /** ================== Types OrderStatus ================== */
@@ -185,9 +187,9 @@ const parseMaybeArray = <T = any>(val: any, keys: string[]): T[] => {
 
 const normalizeOrderRow = (it: any): OrderRow => {
   const qty = toNumber(pick(it, ["quantity", "Quantity"], 0));
-  const unitPrice = toNumber(pick(it, ["unitPrice", "UnitPrice", "TotalPrice"], 0));
-  const productId = toNumber(pick(it, ["productId", "ProductId"]), 0);
-  const name = pick<string>(it, ["product.name", "Productname", "name"], "") ||
+  const unitPrice = toNumber(pick(it, ["unitPrice", "UnitPrice", "Price", "unit_price", "totalPrice", "TotalPrice", "Amount"], 0));
+  const productId = toNumber(pick(it, ["productId", "ProductId", "product_id"]), 0);
+  const name = pick<string>(it, ["product.name", "Productname", "ProductName", "name"], "") ||
     `Product #${productId}`;
 
   const unitID = toNumber(pick(it, ["unitID", "UnitID"]), 0) || undefined;
@@ -221,6 +223,7 @@ const normalizeOrderRow = (it: any): OrderRow => {
 /** ================== Screen ================== */
 export default function CreateOrderFormScreen() {
   const { push, update, forceRefresh, updateOrderInContext } = useOrders();
+  const { profile } = useProfile();
 
   const navigation = useNavigation();
   const [categoriesList, setCategoriesList] = useState<{ categoryId: number; name: string }[]>([]);
@@ -390,8 +393,8 @@ export default function CreateOrderFormScreen() {
   const [orderDate, setOrderDate] = useState(new Date());
   const [remark, setRemark] = useState("");
   const [terms, setTerms] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("789 Lane St.");
-  const [billingAddress, setBillingAddress] = useState("789 Lane St.");
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
   const [topLevelDescription, setTopLevelDescription] = useState("");
 
   const [customLabels, setCustomLabels] = useState<any[]>([]);
@@ -622,11 +625,12 @@ export default function CreateOrderFormScreen() {
     () => +orderProducts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0).toFixed(2),
     [orderProducts]
   );
-  const grandTotal = totalAmount;
+  // Ensure Grand Total is correctly derived from totalAmount (plus tax/freight if they were dynamic)
+  const grandTotal = totalAmount; 
   const roundOffStr = useMemo(() => {
-    const diff = +(grandTotal - Math.round(grandTotal)).toFixed(2);
-    const sign = diff >= 0 ? "+" : "-";
-    const abs = Math.abs(diff).toFixed(2);
+    const diff = +(Math.round(grandTotal) - grandTotal).toFixed(2);
+    const sign = diff >= 0 ? "+" : "";
+    const abs = diff.toFixed(2);
     return `${sign}${abs}`;
   }, [grandTotal]);
 
@@ -639,9 +643,9 @@ export default function CreateOrderFormScreen() {
       grandTotal: grandTotal,
       roundOff: "+0.00",
       status,
-      preparedby: "adityaapex",
-      shippingAddress,
-      billingAddress,
+      preparedby: profile?.businessName || "User",
+      shippingAddress: shippingAddress || "",
+      billingAddress: billingAddress || "",
       paymentMode: "Online",
       paymentStatus: "Pending",
       paidAmount: 0,
@@ -660,10 +664,12 @@ export default function CreateOrderFormScreen() {
       termsAndCondition: terms || "",
       dynamicLevel: "",
       taxbreakdown: "{}",
-      customfields: JSON.stringify([
-        { key: "2", id: 2, fieldName: "Service Charge", isPercentage: false },
-        { key: "8", id: 8, fieldName: "SGST", isPercentage: false },
-      ]),
+      customfields: JSON.stringify(customLabels.map(cl => ({
+        id: cl.id,
+        label: cl.label,
+        value: cl.value,
+        isPercentage: false
+      }))),
       orderDetails: orderProducts.map((p) => ({
         orderId: 0,
         productId: p.productId,
@@ -692,9 +698,9 @@ export default function CreateOrderFormScreen() {
         grandTotal: grandTotal,
         roundOff: "+0.00",
         status,
-        preparedby: "adityaapex",
-        shippingAddress,
-        billingAddress,
+        preparedby: profile?.businessName || "User",
+        shippingAddress: shippingAddress || "",
+        billingAddress: billingAddress || "",
         paymentMode: "Online",
         paymentStatus: "Pending",
         paidAmount: 0,
@@ -713,10 +719,12 @@ export default function CreateOrderFormScreen() {
         termsAndCondition: terms || "",
         dynamicLevel: "",
         taxbreakdown: "{\"1005\":27.27272727272731}",
-        customfields: JSON.stringify([
-          { key: "2", id: 2, fieldName: "Service Charge", isPercentage: false },
-          { key: "8", id: 8, fieldName: "SGST", isPercentage: false },
-        ]),
+        customfields: JSON.stringify(customLabels.map(cl => ({
+          id: cl.id,
+          label: cl.label,
+          value: cl.value,
+          isPercentage: false
+        }))),
         orderId,
         orderDetails: orderProducts.map((p) => {
           const base: any = {
@@ -1036,30 +1044,42 @@ export default function CreateOrderFormScreen() {
                       activeOpacity={0.9}
                       onPress={() => openEdit(item)}
                     >
-                      <View style={{ flexDirection: 'row' }}>
-                        <Text numberOfLines={1} style={styles.itemCardTitle}>
-                          {item.name}
-                        </Text>
-                        {item.categoryName ? (
-                          <Text style={styles.itemCardSub}> | {item.categoryName}</Text>
-                        ) : null}
-                      </View>
-                      <View style={{ flexDirection: 'row' }}>
-
-                        <View style={{ height: 6 }} />
-                        <Text style={styles.itemCardLine}>
-                          Qty: {item.quantity} {getUnitName(item.unitID)}
-                        </Text>
-                        <Text style={styles.itemCardLine}>Price: ₹{item.amount.toFixed(2)}</Text>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={styles.itemCardTitle}>
+                            {item.name}
+                          </Text>
+                          {item.categoryName ? (
+                            <Text style={styles.itemCardSub}>Category: {item.categoryName}</Text>
+                          ) : null}
+                        </View>
                         <TouchableOpacity
                           onPress={() => removeProduct(item.id)}
-                          style={[styles.itemRemoveBtn, { marginLeft: 26 }]}
+                          style={styles.itemRemoveBtn}
                           activeOpacity={0.85}
                         >
-                          <Text style={styles.itemRemoveText}>Remove</Text>
+                          <MaterialIcons name="close" size={16} color="#fff" />
                         </TouchableOpacity>
                       </View>
 
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.itemMetaRow}>
+                            <MaterialIcons name="inventory-2" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                            <Text style={styles.itemCardLine}>
+                              Qty: {item.quantity} {getUnitName(item.unitID)}
+                            </Text>
+                          </View>
+                          <View style={styles.itemMetaRow}>
+                            <MaterialIcons name="payments" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                            <Text style={styles.itemCardLine}>Unit Rate: ₹{Number(item.price).toFixed(2)}</Text>
+                          </View>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={styles.totalBadgeLabel}>Line Total</Text>
+                          <Text style={styles.itemCardAmountText}>₹{item.amount.toFixed(2)}</Text>
+                        </View>
+                      </View>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -1076,8 +1096,8 @@ export default function CreateOrderFormScreen() {
           </View>
 
           {/* Notes */}
-          {/* <View style={styles.card}> */}
-          <Text style={styles.sectionTitle}>Notes</Text>
+          <Text style={styles.sectionTitle}>Order Notes</Text>
+          <Text style={styles.fieldLabel}>Description</Text>
           <CustomInput
             placeholder="Top-level order description"
             value={topLevelDescription}
@@ -1086,37 +1106,44 @@ export default function CreateOrderFormScreen() {
             style={styles.input}
           />
           <View style={{ height: 8 }} />
+          <Text style={styles.fieldLabel}>Remarks</Text>
           <CustomInput placeholder="Remarks" value={remark} onChangeText={setRemark} multiline style={styles.input} />
           <View style={{ height: 8 }} />
+          <Text style={styles.fieldLabel}>Terms & Conditions</Text>
           <CustomInput placeholder="Terms & Conditions" value={terms} onChangeText={setTerms} multiline style={styles.input} />
-          {/* </View> */}
 
-          {/* Custom Labels */}
-          <View style={[{ marginTop: 16, marginBottom: 4 }]}>
+          {/* Issue 11: Custom Labels */}
+          <View style={{ marginTop: 16 }}>
             <Text style={styles.sectionTitle}>Custom Labels</Text>
-            {customLabels.length === 0 ? (
-              <TouchableOpacity onPress={addCustomLabel} style={styles.addBtn}>
-                <Text style={styles.addBtnText}>+ Add New Label</Text>
-              </TouchableOpacity>
-            ) : (
-              customLabels.map((item) => (
-                <View key={item.id} style={styles.customRow}>
-                  <CustomInput placeholder="Label" value={item.label} onChangeText={(t) => updateCustomLabelField(item.id, "label", t)} />
-                  <View style={{ height: 8 }} />
-                  <CustomInput placeholder="Value" value={String(item.value)} onChangeText={(t) => updateCustomLabelField(item.id, "value", t)} />
-                  <View style={styles.rowBetween}>
-                    <TouchableOpacity onPress={() => removeCustomLabel(item.id)} style={[styles.removeBtn, { marginTop: 8 }]}>
-                      <Text style={styles.removeBtnText}>Remove</Text>
-                    </TouchableOpacity>
-                    {customLabels[customLabels.length - 1].id === item.id && (
-                      <TouchableOpacity onPress={addCustomLabel} style={styles.addBtn} activeOpacity={0.85}>
-                        <Text style={styles.addBtnText}>+ Add New Label</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+            {customLabels.map((item, idx) => (
+              <View key={item.id} style={{ marginBottom: 16, padding: 12, backgroundColor: '#f9fafb', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={[styles.fieldLabel, { marginBottom: 0 }]}>Custom Field {idx + 1}</Text>
+                  <TouchableOpacity onPress={() => removeCustomLabel(item.id)}>
+                    <MaterialIcons name="delete-outline" size={20} color="#ef4444" />
+                  </TouchableOpacity>
                 </View>
-              ))
-            )}
+                
+                <Text style={styles.fieldLabel}>Label</Text>
+                <CustomInput 
+                  placeholder="e.g. Best in rate" 
+                  value={item.label} 
+                  onChangeText={(t) => updateCustomLabelField(item.id, "label", t)} 
+                />
+                
+                <View style={{ height: 12 }} />
+                
+                <Text style={styles.fieldLabel}>Value</Text>
+                <CustomInput 
+                  placeholder="e.g. Good for health" 
+                  value={String(item.value)} 
+                  onChangeText={(t) => updateCustomLabelField(item.id, "value", t)} 
+                />
+              </View>
+            ))}
+            <TouchableOpacity onPress={addCustomLabel} style={[styles.outlineBtn, { marginTop: 8 }]}>
+              <Text style={styles.outlineBtnText}>+ Add Custom Label</Text>
+            </TouchableOpacity>
           </View>
           {/* Totals */}
           {/* Totals (Expandable Summary) */}
@@ -1161,7 +1188,7 @@ export default function CreateOrderFormScreen() {
 
                 <View style={styles.row}>
                   <Text style={styles.label2}>Subtotal:</Text>
-                  <Text style={styles.value}>₹0.00</Text>
+                  <Text style={styles.value}>₹{totalAmount.toFixed(2)}</Text>
                 </View>
                 <View style={styles.row}>
                   <Text style={styles.label2}>Freight with Tax:</Text>
@@ -1327,7 +1354,13 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
 
-  // sectionTitle: { fontWeight: "800", color: "#222", marginBottom: 10 },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#1e293b",
+    marginTop: 20,
+    marginBottom: 12,
+  },
 
   label: { fontSize: 13, fontWeight: "700", marginVertical: 6, color: "#333" },
   subLabel: { fontSize: 12, color: "#666" },
@@ -1393,18 +1426,22 @@ const styles = StyleSheet.create({
     borderColor: "#e5e7eb",
   },
 
-  // itemCardTitle: { fontWeight: "800", color: "#111", fontSize: 14 },
-  itemCardSub: { fontSize: 16, color: "#6b7280", marginRight: 8, },
-  itemCardLine: { fontSize: 16, color: "#374151", marginRight: 8, marginTop: 4 },
-  itemCardAmount: { marginTop: 6, fontWeight: "800" },
+  itemCardTitle: { fontWeight: "800", color: "#111", fontSize: 15 },
+  itemCardSub: { fontSize: 12, color: "#6b7280", marginTop: 2 },
+  itemCardLine: { fontSize: 13, color: "#374151" },
+  itemMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  itemCardAmountText: { fontSize: 16, fontWeight: "900", color: Colors.light.primary },
+  totalBadgeLabel: { fontSize: 10, color: '#94a3b8', fontWeight: '700', textTransform: 'uppercase' },
   itemRemoveBtn: {
-    alignSelf: "flex-start",
     backgroundColor: "#ef4444",
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    borderRadius: 6,
+    padding: 6,
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  itemRemoveText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  fieldLabel: { fontSize: 14, fontWeight: "700", marginTop: 12, marginBottom: 4, color: "#374151" },
 
   /* Modal */
   modalBackdrop: {
@@ -1419,7 +1456,7 @@ const styles = StyleSheet.create({
 
 
 
-  sectionTitle: { fontWeight: "800", color: "#222", marginBottom: 10 },
+
 
   /* Empty state for product list */
   emptyCard: {
@@ -1444,7 +1481,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
   },
-  itemCardTitle: { fontWeight: "800", color: "#111", fontSize: 14 },
+
   badge: {
     alignSelf: "flex-start",
     backgroundColor: "#F1F5F9",
@@ -1499,10 +1536,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 8,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 16,
+
+  outlineBtn: {
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outlineBtnText: {
+    color: Colors.light.primary,
+    fontWeight: '700',
+    fontSize: 14,
   },
   modalLabel: {
     fontSize: 14,
