@@ -4,6 +4,7 @@ import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import { useProducts } from "@/context/ProductsContext";
 import { hp, wp } from "@/utils/Dimensions";
+import { getSafeKey } from "@/utils/key";
 import { Entypo, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
@@ -244,7 +245,7 @@ export default function Products() {
               scrollOffset.current = event.nativeEvent.contentOffset.y;
             }}
             scrollEventThrottle={16}
-            keyExtractor={(item) => String(item.Product_Id)}
+            keyExtractor={(item, index) => getSafeKey(item.Product_Id, index)}
             renderItem={renderItem}
             ListEmptyComponent={
               <View style={styles.emptyRow}>

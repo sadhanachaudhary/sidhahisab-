@@ -303,6 +303,7 @@ export default function AddCustomerFormScreen() {
             error={errors.address}
             placeholder="Street, City, State, ZIP"
             multiline
+            scrollEnabled={false}
             disabled={disabled}
           />
 
@@ -347,6 +348,7 @@ export default function AddCustomerFormScreen() {
             error={errors.billingAddress}
             placeholder="Billing address"
             multiline
+            scrollEnabled={false}
             editable={!sameAsAddress && !disabled}
           />
 
@@ -388,6 +390,7 @@ export default function AddCustomerFormScreen() {
             error={errors.shippingAddress}
             placeholder="Shipping address"
             multiline
+            scrollEnabled={false}
             editable={!sameAsBilling && !disabled}
           />
 

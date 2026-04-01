@@ -2,7 +2,8 @@ import { CustomerSkeletonList } from '@/components/CustomerSkeleton';
 import RnText from '@/components/RnText';
 import { Colors } from '@/constants/Colors';
 import { useCustomers } from '@/context/CustomersContext';
-import { Entypo, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import { getSafeKey } from '@/utils/key';
+import { Entypo, Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
@@ -112,7 +113,6 @@ export default function Partners() {
             {!!item.GST && (
               <>
                 <RnText style={styles.dot}>•</RnText>
-                <MaterialCommunityIcons name="identifier" size={14} color="#64748b" style={{ marginRight: 4 }} />
                 <RnText style={styles.metaText} numberOfLines={1}>
                   GST: {item.GST}
                 </RnText>
@@ -163,14 +163,14 @@ export default function Partners() {
             style={styles.actionBtn}
             activeOpacity={0.8}
           >
-            <MaterialIcons name="edit" size={18} color={Colors.light.primary} />
+            <MaterialIcons name="edit" size={20} color={Colors.light.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => deleteCustomer(item.CustomerId)}
-            style={[styles.actionBtn, { marginTop: 8 }]}
+            style={styles.actionBtn}
             activeOpacity={0.8}
           >
-            <MaterialIcons name="delete" size={18} color="#d9534f" />
+            <MaterialIcons name="delete" size={20} color="#d9534f" />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -225,7 +225,7 @@ export default function Partners() {
         <FlatList
           data={listData as any}
           renderItem={renderItem}
-          keyExtractor={(item) => String(item.CustomerId)}
+          keyExtractor={(item: any, index) => getSafeKey(item.CustomerId, index)}
           onEndReachedThreshold={0.4}
           onEndReached={() => {
             if (!loading && page < pageCount) {
@@ -246,7 +246,7 @@ export default function Partners() {
                 <RnText style={styles.emptyTitle}>No partners found</RnText>
                 <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
                 {search.length > 0 && (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => onSearchChange("")}
                     style={styles.clearSearchBtn}
                   >
@@ -455,14 +455,19 @@ const styles = StyleSheet.create({
 
   actionContainer: {
     marginLeft: 10,
-    alignItems: "flex-end",
+    alignItems: "center",
     justifyContent: "center",
+    gap: 10, // Consistent vertical spacing
   },
   actionBtn: {
-    paddingVertical: 6, paddingHorizontal: 10,
-    borderRadius: 8, backgroundColor: "#F8FAFC",
-    borderWidth: 1, borderColor: "#E5E7EB",
-    alignItems: "center", justifyContent: "center",
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    alignItems: "center",
+    justifyContent: "center",
   },
   roundIconBtn: {
     width: 32, height: 32, borderRadius: 16,

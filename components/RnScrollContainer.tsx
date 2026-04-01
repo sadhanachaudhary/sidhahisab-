@@ -3,7 +3,7 @@ import { useColorScheme } from "@/hooks/useColorScheme";
 import { RnContainerProps } from "@/types";
 import { wp } from "@/utils";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 
 const ScrollContainer: React.FC<RnContainerProps> = ({
@@ -23,6 +23,7 @@ const ScrollContainer: React.FC<RnContainerProps> = ({
     innerContainer: {
       flexGrow: 1,
       paddingHorizontal: wp(4),
+      paddingBottom: 120, // Added extra space for keyboard scrolling
     },
   });
 
@@ -33,6 +34,9 @@ const ScrollContainer: React.FC<RnContainerProps> = ({
         contentContainerStyle={[styles.innerContainer, customStyle]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        enableOnAndroid={true}
+        extraScrollHeight={Platform.select({ ios: 100, android: 150 })}
+        extraHeight={150}
       >
         {children}
       </KeyboardAwareScrollView>

@@ -434,6 +434,7 @@ export default function AddProductFormScreen() {
             value={form.Description}
             onChangeText={(t) => handleChange("Description", t)}
             multiline
+            scrollEnabled={false}
             style={styles.input}
           />
           <View style={{ height: 18 }} />

@@ -7,6 +7,7 @@ import CustomDropdown from "@/components/ui/CustomDropdown";
 import CustomInput from "@/components/ui/CustomInput";
 import { Colors } from "@/constants/Colors";
 import { useOrders } from "@/context/OrdersContext";
+import { useProfile } from "@/context/ProfileContext";
 import inventoryService from "@/services/inventoryService";
 import orderService from "@/services/orderService";
 import { getSelectedTenant } from "@/services/TenantService";
@@ -24,12 +25,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   UIManager,
   View
 } from "react-native";
-import { useProfile } from "@/context/ProfileContext";
 
 
 /** ================== Types OrderStatus ================== */
@@ -397,6 +396,9 @@ export default function CreateOrderFormScreen() {
   const [billingAddress, setBillingAddress] = useState("");
   const [topLevelDescription, setTopLevelDescription] = useState("");
 
+  const [taxAmount, setTaxAmount] = useState(0);
+  const [freightCharges, setFreightCharges] = useState(0);
+
   const [customLabels, setCustomLabels] = useState<any[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -522,6 +524,12 @@ export default function CreateOrderFormScreen() {
           setShippingAddress(data.shippingAddress ?? data.ShippingAddress ?? '');
         }
 
+        // Tax & Freight
+        const taxVal = toNumber(pick(data, ["totalTax", "TotalTax", "manualTax", "ManualTax"], 0));
+        const freightVal = toNumber(pick(data, ["frightCharges", "FrightCharges", "frightChargeswithtax"], 0));
+        setTaxAmount(taxVal);
+        setFreightCharges(freightVal);
+
         // Custom labels (array or stringified)
         const rawLabels =
           Array.isArray(data.customfields) ? data.customfields :
@@ -625,8 +633,10 @@ export default function CreateOrderFormScreen() {
     () => +orderProducts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0).toFixed(2),
     [orderProducts]
   );
-  // Ensure Grand Total is correctly derived from totalAmount (plus tax/freight if they were dynamic)
-  const grandTotal = totalAmount; 
+  // Ensure Grand Total is correctly derived from totalAmount plus tax and freight
+  const grandTotal = useMemo(() => {
+    return +(totalAmount + taxAmount + freightCharges).toFixed(2);
+  }, [totalAmount, taxAmount, freightCharges]);
   const roundOffStr = useMemo(() => {
     const diff = +(Math.round(grandTotal) - grandTotal).toFixed(2);
     const sign = diff >= 0 ? "+" : "";
@@ -652,12 +662,12 @@ export default function CreateOrderFormScreen() {
       remainingAmount: grandTotal,
       isAmountpaid: false,
       billDiscount: 0,
-      totalTax: 0,
-      manualTax: 0,
+      totalTax: taxAmount,
+      manualTax: taxAmount,
       transportMode: "",
-      frightCharges: 0,
+      frightCharges: freightCharges,
       ReferredBy: "",
-      frightChargeswithtax: 0,
+      frightChargeswithtax: freightCharges,
       taxType: "",
       orderType: "Inventory",
       remarks: null,
@@ -707,12 +717,12 @@ export default function CreateOrderFormScreen() {
         remainingAmount: grandTotal,
         isAmountpaid: false,
         billDiscount: 0,
-        totalTax: 0,
-        manualTax: 0,
+        totalTax: taxAmount,
+        manualTax: taxAmount,
         transportMode: "",
-        frightCharges: 0,
+        frightCharges: freightCharges,
         ReferredBy: "",
-        frightChargeswithtax: 0,
+        frightChargeswithtax: freightCharges,
         taxType: "",
         orderType: "Inventory",
         remarks: remark ?? "",
@@ -850,7 +860,7 @@ export default function CreateOrderFormScreen() {
     }
   };
 
- useLayoutEffect(() => {
+  useLayoutEffect(() => {
     navigation.setOptions({
       title: isEdit ? "Update Order" : "Add New Order",
       headerStyle: { backgroundColor: Colors.dark.primary },
@@ -884,7 +894,7 @@ export default function CreateOrderFormScreen() {
     });
   }, [navigation, isEdit, handleSave, saving]);
 
-  
+
   const [editVisible, setEditVisible] = useState(false);
   const [editRowId, setEditRowId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<OrderRow>>({});
@@ -954,7 +964,7 @@ export default function CreateOrderFormScreen() {
 
 
 
-  
+
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -1123,27 +1133,52 @@ export default function CreateOrderFormScreen() {
                     <MaterialIcons name="delete-outline" size={20} color="#ef4444" />
                   </TouchableOpacity>
                 </View>
-                
+
                 <Text style={styles.fieldLabel}>Label</Text>
-                <CustomInput 
-                  placeholder="e.g. Best in rate" 
-                  value={item.label} 
-                  onChangeText={(t) => updateCustomLabelField(item.id, "label", t)} 
+                <CustomInput
+                  placeholder="e.g. Best in rate"
+                  value={item.label}
+                  onChangeText={(t) => updateCustomLabelField(item.id, "label", t)}
                 />
-                
+
                 <View style={{ height: 12 }} />
-                
+
                 <Text style={styles.fieldLabel}>Value</Text>
-                <CustomInput 
-                  placeholder="e.g. Good for health" 
-                  value={String(item.value)} 
-                  onChangeText={(t) => updateCustomLabelField(item.id, "value", t)} 
+                <CustomInput
+                  placeholder="e.g. Good for health"
+                  value={String(item.value)}
+                  onChangeText={(t) => updateCustomLabelField(item.id, "value", t)}
                 />
               </View>
             ))}
             <TouchableOpacity onPress={addCustomLabel} style={[styles.outlineBtn, { marginTop: 8 }]}>
               <Text style={styles.outlineBtnText}>+ Add Custom Label</Text>
             </TouchableOpacity>
+          </View>
+
+          {/* Tax & Freight Inputs */}
+          <View style={{ marginTop: 20 }}>
+            <Text style={styles.sectionTitle}>Taxes & Charges</Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Freight Charges (₹)</Text>
+                <CustomInput
+                  placeholder="0.00"
+                  keyboardType="numeric"
+                  value={String(freightCharges || "")}
+                  onChangeText={(t) => setFreightCharges(parseFloat(t) || 0)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Tax Amount (₹)</Text>
+                <CustomInput
+                  placeholder="0.00"
+                  keyboardType="numeric"
+                  value={String(taxAmount || "")}
+                  onChangeText={(t) => setTaxAmount(parseFloat(t) || 0)}
+                />
+              </View>
+            </View>
           </View>
           {/* Totals */}
           {/* Totals (Expandable Summary) */}
@@ -1191,12 +1226,12 @@ export default function CreateOrderFormScreen() {
                   <Text style={styles.value}>₹{totalAmount.toFixed(2)}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={styles.label2}>Freight with Tax:</Text>
-                  <Text style={styles.value}>0.00</Text>
+                  <Text style={styles.label2}>Freight Charges:</Text>
+                  <Text style={styles.value}>₹{freightCharges.toFixed(2)}</Text>
                 </View>
                 <View style={styles.row}>
                   <Text style={styles.label2}>Tax Amount:</Text>
-                  <Text style={styles.value}>0</Text>
+                  <Text style={styles.value}>₹{taxAmount.toFixed(2)}</Text>
                 </View>
                 <View style={styles.row}>
                   <Text style={[styles.label2, styles.bold]}>Grand Total:</Text>

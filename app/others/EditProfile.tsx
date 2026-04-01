@@ -33,6 +33,9 @@ type TenantForm = {
 
     // gst
     gstNo: string;
+
+    // missing required field from backendr
+    orderPage: string;
 };
 
 export default function EditProfile() {
@@ -60,6 +63,7 @@ export default function EditProfile() {
         bankName: "",
         branchName: "",
         gstNo: "",
+        orderPage: "",
     });
 
     useEffect(() => {
@@ -85,7 +89,7 @@ export default function EditProfile() {
                             opacity: saving ? 0.7 : 1,
 
                         },
-                        //  !canSave && { opacity: 0.6 }
+                            //  !canSave && { opacity: 0.6 }
                         ]}
                         activeOpacity={0.85}
                     >
@@ -144,6 +148,7 @@ export default function EditProfile() {
                 branchName: t.branchName || "",
 
                 gstNo: t.gstNo || "",
+                orderPage: t.orderPage || "",
             });
         } catch (e) {
             console.error("EditProfile load error", e);
@@ -169,7 +174,8 @@ export default function EditProfile() {
     }, [form.email]);
 
     const canSave = useMemo(() => {
-        const minOK = form.name.trim().length > 0 && form.mobile.trim().length >= 7 && isValidEmail;
+        const isPhoneValid = form.mobile.trim().length === 10;
+        const minOK = form.name.trim().length > 0 && isPhoneValid && isValidEmail;
         return !saving && minOK;
     }, [form, saving, isValidEmail]);
 
@@ -184,8 +190,8 @@ export default function EditProfile() {
             Alert.alert("Validation", "Please enter a valid email.");
             return;
         }
-        if (!form.mobile || form.mobile.trim().length < 7) {
-            Alert.alert("Validation", "Please enter a valid phone number.");
+        if (!form.mobile || form.mobile.trim().length !== 10) {
+            Alert.alert("Validation", "Please enter a valid 10-digit phone number.");
             return;
         }
 
@@ -214,7 +220,8 @@ export default function EditProfile() {
                 BranchName: form.branchName,
 
                 GstNo: form.gstNo,
-                TermsAndCondition: form.gstNo ? true : false, // example — set appropriately
+                OrderPage: form.orderPage || "Default", // backend requirement
+                TermsAndCondition: form.gstNo ? true : false,
                 // any other keys your backend accepts:
                 // orderRemarks, CMSContent, currency, etc.
             };
@@ -262,7 +269,14 @@ export default function EditProfile() {
                         <Input label="Email" value={form.email} onChangeText={(t) => setVal("email", t)} keyboardType="email-address" error={!isValidEmail ? "Invalid email" : ""} />
                     </Row>
                     <Row>
-                        <Input label="Phone" value={form.mobile} onChangeText={(t) => setVal("mobile", t)} keyboardType="phone-pad" />
+                        <Input
+                            label="Phone"
+                            value={form.mobile}
+                            onChangeText={(t) => setVal("mobile", t.replace(/[^0-9]/g, ""))}
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            error={form.mobile && form.mobile.length !== 10 ? "Must be 10 digits" : ""}
+                        />
                     </Row>
                     <Row>
                         <Input label="Domain" value={form.domain} onChangeText={(t) => setVal("domain", t)} placeholder="example.com" />
@@ -276,7 +290,13 @@ export default function EditProfile() {
                         <Input label="Near By" value={form.nearby} onChangeText={(t) => setVal("nearby", t)} />
                     </Row>
                     <Row>
-                        <Input label="Street Address" value={form.streetAddress} onChangeText={(t) => setVal("streetAddress", t)} />
+                        <Input 
+                            label="Street Address" 
+                            value={form.streetAddress} 
+                            onChangeText={(t) => setVal("streetAddress", t)} 
+                            multiline 
+                            scrollEnabled={false}
+                        />
                     </Row>
                     <Row twoCol>
                         <Input label="City" value={form.city} onChangeText={(t) => setVal("city", t)} />
@@ -284,7 +304,13 @@ export default function EditProfile() {
                     </Row>
                     <Row twoCol>
                         <Input label="Country" value={form.country} onChangeText={(t) => setVal("country", t)} />
-                        <Input label="Pin Code" value={form.pinCode} onChangeText={(t) => setVal("pinCode", t)} keyboardType="numeric" />
+                        <Input
+                            label="Pin Code"
+                            value={form.pinCode}
+                            onChangeText={(t) => setVal("pinCode", t.replace(/[^0-9]/g, ""))}
+                            keyboardType="numeric"
+                            maxLength={6}
+                        />
                     </Row>
                 </Card>
 
@@ -292,15 +318,32 @@ export default function EditProfile() {
                 <Card title="Bank & Tax">
                     <Row twoCol>
                         <Input label="Account Holder Name" value={form.accountHolderName} onChangeText={(t) => setVal("accountHolderName", t)} />
-                        <Input label="Account Number" value={form.accountNumber} onChangeText={(t) => setVal("accountNumber", t)} keyboardType="numeric" />
+                        <Input
+                            label="Account Number"
+                            value={form.accountNumber}
+                            onChangeText={(t) => setVal("accountNumber", t.replace(/[^0-9]/g, ""))}
+                            keyboardType="numeric"
+                            maxLength={18}
+                        />
                     </Row>
                     <Row twoCol>
-                        <Input label="IFSC Code" value={form.ifscCode} onChangeText={(t) => setVal("ifscCode", t)} />
+                        <Input
+                            label="IFSC Code"
+                            value={form.ifscCode}
+                            onChangeText={(t) => setVal("ifscCode", t.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                            maxLength={11}
+                            placeholder="e.g. SNIB000123"
+                        />
                         <Input label="Bank Name" value={form.bankName} onChangeText={(t) => setVal("bankName", t)} />
                     </Row>
                     <Row twoCol>
                         <Input label="Branch Name" value={form.branchName} onChangeText={(t) => setVal("branchName", t)} />
-                        <Input label="GST No" value={form.gstNo} onChangeText={(t) => setVal("gstNo", t)} />
+                        <Input
+                            label="GST No"
+                            value={form.gstNo}
+                            onChangeText={(t) => setVal("gstNo", t.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                            maxLength={15}
+                        />
                     </Row>
                 </Card>
                 <TouchableOpacity style={[styles.saveBtn, !canSave && { opacity: 0.6 }]} onPress={handleSave} >
@@ -308,11 +351,11 @@ export default function EditProfile() {
                 </TouchableOpacity>
             </View>
 
-                    {saving && (
-                      <View style={styles.loadingOverlay}>
-                        <ActivityIndicator size="large" color={Colors.light.primary} />
-                      </View>
-                    )}
+            {saving && (
+                <View style={styles.loadingOverlay}>
+                    <ActivityIndicator size="large" color={Colors.light.primary} />
+                </View>
+            )}
         </ScrollContainer>
     );
 }
@@ -354,6 +397,9 @@ const Input = ({
     keyboardType,
     placeholder,
     error,
+    maxLength,
+    multiline,
+    scrollEnabled,
 }: {
     label: string;
     value: string;
@@ -361,6 +407,9 @@ const Input = ({
     keyboardType?: "default" | "email-address" | "numeric" | "phone-pad" | "url";
     placeholder?: string;
     error?: string;
+    maxLength?: number;
+    multiline?: boolean;
+    scrollEnabled?: boolean;
 }) => (
     <View style={{ width: "100%" }}>
         <RnText style={styles.label}>{label}</RnText>
@@ -369,8 +418,11 @@ const Input = ({
             onChangeText={onChangeText}
             placeholder={placeholder}
             keyboardType={keyboardType || "default"}
-            style={[styles.input, !!error && { borderColor: "#ef4444" }]}
+            style={[styles.input, !!error && { borderColor: "#ef4444" }, multiline && { height: 80, textAlignVertical: 'top' }]}
             placeholderTextColor="#9ca3af"
+            maxLength={maxLength}
+            multiline={multiline}
+            scrollEnabled={scrollEnabled}
         />
         {!!error && <RnText style={styles.error}>{error}</RnText>}
     </View>
@@ -421,11 +473,11 @@ const styles = StyleSheet.create({
         marginTop: 6,
     },
     saveText: { color: "#fff", fontSize: 15, fontWeight: "800" },
-      /* Loading overlay */
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.6)",
-  },
+    /* Loading overlay */
+    loadingOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(255,255,255,0.6)",
+    },
 });

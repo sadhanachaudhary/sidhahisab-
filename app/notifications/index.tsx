@@ -3,6 +3,7 @@ import RnText from "@/components/RnText";
 import { Colors } from "@/constants/Colors";
 import NotificationService, { NotificationItem } from "@/services/NotificationService";
 import { MaterialIcons } from "@expo/vector-icons";
+import { getSafeKey } from "@/utils/key";
 import { useNavigation } from "expo-router";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
@@ -182,7 +183,7 @@ export default function NotificationsScreen() {
 
                 <FlatList
                     data={list}
-                    keyExtractor={(item, idx) => String(item?.id ?? idx)}
+                    keyExtractor={(item, idx) => getSafeKey(item?.id, idx)}
                     renderItem={renderItem}
                     contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
                     refreshControl={

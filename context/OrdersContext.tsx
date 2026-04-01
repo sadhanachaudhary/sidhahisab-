@@ -117,7 +117,7 @@ export const OrdersProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         columns: "*",
         pageNumber: pageNum,
         pageSize,
-        sortData: "",
+        sortData: "OrderDate DESC",
         additionalWhere,
         searchParams: "[]",
         tableName: "",
@@ -247,30 +247,30 @@ export const OrdersProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
 
 
-const updateOrderInContext = (updatedOrder: APIOrder) => {
-  if (!updatedOrder) return;
+  const updateOrderInContext = (updatedOrder: APIOrder) => {
+    if (!updatedOrder) return;
 
-  // Normalize key casing (convert API-style to internal-style)
-  const normalized = {
-    ...updatedOrder,
-    OrderId: updatedOrder.OrderId ?? updatedOrder.orderId,
-    CustomerId: updatedOrder.CustomerId ?? updatedOrder.customerId,
+    // Normalize key casing (convert API-style to internal-style)
+    const normalized = {
+      ...updatedOrder,
+      OrderId: updatedOrder.OrderId ?? updatedOrder.orderId,
+      CustomerId: updatedOrder.CustomerId ?? updatedOrder.customerId,
+    };
+
+    console.log("Updating context for:", normalized.OrderId);
+
+    setOrders((prevOrders) =>
+      prevOrders.map((o) => {
+        if (Number(o.OrderId) === Number(normalized.OrderId)) {
+          console.log("✅ Matched order:", o.OrderId);
+          console.log("Before update CustomerId:", o.CustomerId);
+          console.log("After update CustomerId:", normalized.CustomerId);
+          return { ...o, ...normalized };
+        }
+        return o;
+      })
+    );
   };
-
-  console.log("Updating context for:", normalized.OrderId);
-
-  setOrders((prevOrders) =>
-    prevOrders.map((o) => {
-      if (Number(o.OrderId) === Number(normalized.OrderId)) {
-        console.log("✅ Matched order:", o.OrderId);
-        console.log("Before update CustomerId:", o.CustomerId);
-        console.log("After update CustomerId:", normalized.CustomerId);
-        return { ...o, ...normalized };
-      }
-      return o;
-    })
-  );
-};
 
 
 

@@ -6,6 +6,7 @@ import {
   setSelectedTenant,
 } from "@/services/TenantService";
 import { hp, wp } from "@/utils";
+import { getSafeKey } from "@/utils/key";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -100,7 +101,7 @@ const ProfileHeader = () => {
             <Text style={styles.modalTitle}>Switch Tenant</Text>
             <FlatList
               data={tenantList}
-              keyExtractor={(_, index) => index.toString()}
+              keyExtractor={(item, index) => getSafeKey(item.TenantID || item.id, index)}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.modalItem}
@@ -135,9 +136,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", color: "#a64cf2" },
   roleText: { fontSize: 14, fontWeight: "600", color: "#555" },
   titleContainer: {
-    marginTop: hp(1),
     flexDirection: "row",
-    paddingVertical: hp(2),
+    paddingVertical: hp(1),
     alignItems: "center",
     justifyContent: "space-between",
   },

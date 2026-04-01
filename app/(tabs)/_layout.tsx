@@ -16,7 +16,7 @@ export default function TabLayout() {
         headerShown: true,
         headerStyle: {
           backgroundColor: Colors.light.background,
-          height: 100,
+          height: 120,
         },
         headerTitle: () => (
           <View style={{ marginLeft: 8 }}>
@@ -44,7 +44,8 @@ export default function TabLayout() {
         ),
         tabBarStyle: {
           backgroundColor: Colors.light.background,
-          paddingBottom: 12,
+          height: 90,
+          paddingBottom: 30,
         },
         tabBarActiveTintColor: Colors.light.primary,
         tabBarInactiveTintColor: Colors.light.tabIconDefault,

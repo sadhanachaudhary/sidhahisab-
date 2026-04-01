@@ -50,21 +50,25 @@ export default function RootLayout() {
       <CustomersProvider>
         <ProductsProvider>
           <OrdersProvider>
-             <ProfileProvider>
-            <StatusBar style="auto" />
-            <Stack>
-              <Stack.Screen name="auth" options={{ headerShown: false }} />
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="others" options={{ headerShown: false }} />
-              <Stack.Screen name="partners" options={{ headerShown: true }} />
-              <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: true, title: 'Add Customer' }} />
-              <Stack.Screen name="AddProductFormScreen" options={{ headerShown: true, title: 'Add Product' }} />
-              <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: true, title: 'Create Order' }} />
-              <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: true, title: 'New Purchase Order' }} />
-              <Stack.Screen name="EditProfileScreen" options={{ headerShown: true, title: 'Edit Profile' }} />
-              <Stack.Screen name="CustomerDetails" options={{ headerShown: true, title: 'Customer Details' }} />
-              <Stack.Screen name="+not-found" />
-            </Stack>
+            <ProfileProvider>
+              <StatusBar style="auto" />
+              <Stack screenOptions={{ 
+                // @ts-ignore
+                headerBackTitleVisible: false,
+                headerBackTitle: '' 
+              }}>
+                <Stack.Screen name="auth" options={{ headerShown: false }} />
+                <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '', headerBackTitle: '' }} />
+                <Stack.Screen name="others" options={{ headerShown: false }} />
+                <Stack.Screen name="partners" options={{ headerShown: true }} />
+                <Stack.Screen name="AddCustomerFormScreen" options={{ headerShown: true, title: 'Add Customer' }} />
+                <Stack.Screen name="AddProductFormScreen" options={{ headerShown: true, title: 'Add Product' }} />
+                <Stack.Screen name="CreateOrderFormScreen" options={{ headerShown: true, title: 'Create Order' }} />
+                <Stack.Screen name="NewPurchageOrderFormScreen" options={{ headerShown: true, title: 'New Purchase Order' }} />
+                <Stack.Screen name="EditProfileScreen" options={{ headerShown: true, title: 'Edit Profile' }} />
+                <Stack.Screen name="CustomerDetails" options={{ headerShown: true, title: 'Customer Details' }} />
+                <Stack.Screen name="+not-found" />
+              </Stack>
             </ProfileProvider>
           </OrdersProvider>
         </ProductsProvider>

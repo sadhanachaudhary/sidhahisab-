@@ -5,6 +5,7 @@ import { useOrders } from "@/context/OrdersContext";
 import orderService from "@/services/orderService";
 import { getSelectedTenant } from "@/services/TenantService";
 import { hp } from "@/utils/Dimensions";
+import { getSafeKey } from "@/utils/key";
 import { Entypo, MaterialIcons } from "@expo/vector-icons";
 import * as Print from "expo-print";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -417,7 +418,7 @@ export default function Orders() {
 
       <FlatList
         data={orders}
-        keyExtractor={(item) => String(item.OrderId)}
+        keyExtractor={(item, index) => getSafeKey(item.OrderId, index)}
         renderItem={renderItem}
         contentContainerStyle={{ paddingBottom: hp(12), paddingTop: 6 }}
         ListEmptyComponent={
