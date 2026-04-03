@@ -1,9 +1,8 @@
 import { Colors } from "@/constants/Colors";
 import NotificationService from "@/services/NotificationService";
+import { useTenant } from "@/context/TenantContext";
 import {
-  getSelectedTenant,
   getTenants,
-  setSelectedTenant,
 } from "@/services/TenantService";
 import { hp, wp } from "@/utils";
 import { getSafeKey } from "@/utils/key";
@@ -21,20 +20,18 @@ import {
 
 const ProfileHeader = () => {
   const router = useRouter();
-  const [selectedTenant, setSelectedTenantState] = useState<any>(null);
+  const { selectedTenant, updateSelectedTenant } = useTenant();
   const [tenantList, setTenantList] = useState<any[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
 
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
-    const loadTenant = async () => {
+    const loadTenants = async () => {
       const tenants = await getTenants();
-      const selected = await getSelectedTenant();
       if (tenants?.length > 0) setTenantList(tenants);
-      if (selected) setSelectedTenantState(selected);
     };
-    loadTenant();
+    loadTenants();
   }, []);
 
   useEffect(() => {
@@ -52,8 +49,7 @@ const ProfileHeader = () => {
   }, []);
 
   const handleTenantSelect = async (tenant: any) => {
-    await setSelectedTenant(tenant);
-    setSelectedTenantState(tenant);
+    await updateSelectedTenant(tenant);
     setModalVisible(false);
   };
 

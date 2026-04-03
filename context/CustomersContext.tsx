@@ -1,5 +1,4 @@
-// src/context/CustomersContext.tsx
-import { getSelectedTenant } from "@/services/TenantService";
+import { useTenant } from "@/context/TenantContext";
 import inventoryService from "@/services/inventoryService";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
@@ -60,6 +59,7 @@ type CustomersContextValue = {
 const CustomersContext = createContext<CustomersContextValue | undefined>(undefined);
 
 export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { selectedTenant } = useTenant();
   const [items, setItems] = useState<APICustomer[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(true);
@@ -71,18 +71,17 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [search, setSearch] = useState("");
 
-  /**
-   * fetchCustomers: main fetcher with pagination + search
-   */
   const fetchCustomers = useCallback(
     async (pageNum = 1, q = "") => {
       try {
         if (pageNum === 1) setLoadingInitial(true);
         else setLoading(true);
 
-        const tenant = await getSelectedTenant();
-        const tenantId = tenant?.TenantID;
-        if (!tenantId) throw new Error("Missing tenant");
+        const tenantId = selectedTenant?.TenantID;
+        if (!tenantId) {
+          setItems([]);
+          return;
+        }
 
         const safeQ = q ? q.replace(/'/g, "''").trim() : "";
         const additionalWhere = safeQ
@@ -122,24 +121,24 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setLoadingInitial(false);
       }
     },
-    [pageSize]
+    [pageSize, selectedTenant]
   );
 
+  // Clear and re-fetch when tenant changes
+  useEffect(() => {
+    setItems([]);
+    setPage(1);
+    fetchCustomers(1, search);
+  }, [selectedTenant]);
 
-
-  /**
-   * deleteCustomer - call API then refresh current page
-   */
   const deleteCustomer = useCallback(
     async (customerId: number) => {
       try {
         setLoading(true);
-        const tenant = await getSelectedTenant();
-        const tenantId = tenant?.TenantID;
+        const tenantId = selectedTenant?.TenantID;
         if (!tenantId) throw new Error("Missing tenant");
 
         await inventoryService.deleteCustomer(String(customerId), tenantId);
-        // After deletion, refetch current page preserving search
         await fetchCustomers(page, search);
       } catch (err) {
         console.error("CustomersContext.deleteCustomer error:", err);
@@ -148,12 +147,9 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setLoading(false);
       }
     },
-    [fetchCustomers, page, search]
+    [fetchCustomers, page, search, selectedTenant]
   );
 
-  /**
-   * push / update / remove (cache helpers)
-   */
   const push = useCallback((c: APICustomer) => {
     setItems((prev) => {
       if (prev.find((x) => x.CustomerId === c.CustomerId)) return prev;
@@ -175,9 +171,6 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
-  /**
-   * forceRefresh: reload page 1 (or given page)
-   */
   const forceRefresh = useCallback(
     async (pageNum = 1, q = search) => {
       await fetchCustomers(pageNum, q);
@@ -185,40 +178,25 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [fetchCustomers, search]
   );
 
-  /**
-   * refreshIfEmpty: only fetch initial if items empty
-   */
   const refreshIfEmpty = useCallback(async () => {
     if (items.length === 0) {
       await fetchCustomers(1, search);
     } else {
-      // already have items — make sure initial flag is cleared
       setLoadingInitial(false);
     }
   }, [items.length, fetchCustomers, search]);
 
-  // load once on mount (non-blocking)
-  // load only if context is empty
-  useEffect(() => {
-    refreshIfEmpty();
-  }, [refreshIfEmpty]);
-
-
   const updateCustomerInContext = (updatedCustomer: any) => {
     if (!updatedCustomer) return;
-    console.log("Updating context for:", updatedCustomer.CustomerId);
     setItems((prevCustomers) =>
       prevCustomers.map((c) => {
         if (c.CustomerId === updatedCustomer.CustomerId) {
-          console.log("✅ Matched customer:", c.CustomerName);
           return { ...c, ...updatedCustomer };
         }
         return c;
       })
     );
   };
-
-
 
   const value: CustomersContextValue = {
     items,

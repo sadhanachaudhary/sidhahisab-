@@ -5,12 +5,17 @@ import { ProfileProvider } from '@/context/ProfileContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { TenantProvider } from '@/context/TenantContext';
+import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { Redirect, Stack, useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
+
+// Prevent the splash screen from auto-hiding before asset loading is complete.
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -18,45 +23,53 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
-  const [checkingLogin, setCheckingLogin] = useState(true);
+  const [appIsReady, setAppIsReady] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+
   useEffect(() => {
-    const checkLoginStatus = async () => {
+    async function prepare() {
       try {
         const token = await AsyncStorage.getItem('token');
-        if (token) {
-          return <Redirect href="/(tabs)/home" />;
-        } else {
-          return <Redirect href="/auth/loginwithemail" />;
-        }
+        setIsLoggedIn(!!token);
+        // Add a small artificial delay only if you find it necessary for stability
+        // await new Promise(resolve => setTimeout(resolve, 500));
       } catch (e) {
-        console.error("Failed to check login status", e);
+        console.warn(e);
+        setIsLoggedIn(false);
       } finally {
-        setCheckingLogin(false);
+        if (fontsLoaded) {
+          setAppIsReady(true);
+        }
       }
-    };
-    checkLoginStatus();
-  }, []);
-  // While checking or fonts are loading, show spinner
-  if (!fontsLoaded || checkingLogin) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    }
+    prepare();
+  }, [fontsLoaded]);
+
+  useEffect(() => {
+    // Only hide splash screen once everything is ready
+    if (appIsReady && isLoggedIn !== null) {
+      SplashScreen.hideAsync();
+    }
+  }, [appIsReady, isLoggedIn]);
+
+  if (!appIsReady || isLoggedIn === null) {
+    return null; // Keep splash screen visible
   }
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <CustomersProvider>
-        <ProductsProvider>
-          <OrdersProvider>
-            <ProfileProvider>
-              <StatusBar style="auto" />
-              <Stack screenOptions={{ 
+      <TenantProvider>
+        <CustomersProvider>
+          <ProductsProvider>
+            <OrdersProvider>
+              <ProfileProvider>
+                <StatusBar style="auto" />
+              <Stack screenOptions={{
                 // @ts-ignore
                 headerBackTitleVisible: false,
-                headerBackTitle: '' 
+                headerBackTitle: ''
               }}>
+                <Stack.Screen name="index" options={{ headerShown: false }} />
                 <Stack.Screen name="auth" options={{ headerShown: false }} />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '', headerBackTitle: '' }} />
                 <Stack.Screen name="others" options={{ headerShown: false }} />
@@ -73,9 +86,9 @@ export default function RootLayout() {
           </OrdersProvider>
         </ProductsProvider>
       </CustomersProvider>
-
-    </ThemeProvider>
-  );
+    </TenantProvider>
+  </ThemeProvider>
+);
 
 
 }

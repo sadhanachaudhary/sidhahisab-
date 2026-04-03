@@ -1,6 +1,6 @@
-import { getSelectedTenant } from "@/services/TenantService";
+import { useTenant } from "@/context/TenantContext";
 import tenentService from "@/services/tenentService";
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 const ASSET_BASE = "https://crossbiz-api.apexpath.com/uploads/";
 
@@ -37,15 +37,16 @@ const ProfileContext = createContext<ProfileContextType>({
 });
 
 export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { selectedTenant } = useTenant();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(false);
 
   const refreshProfile = useCallback(async () => {
     try {
+      const tenantRef = selectedTenant?.TenantID;
+      if (!tenantRef) return; // Wait for tenant selection
+
       setLoading(true);
-      const selected = await getSelectedTenant();
-      const tenantRef =
-        selected?.TenantID || "c6142cc8-4977-4b2f-92bf-b5f89a94a8fa";
       const res = await tenentService.getTenantDetails(tenantRef);
       const payload = res?.data;
       const t = payload?.tenant;
@@ -82,7 +83,11 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedTenant]);
+
+  useEffect(() => {
+    refreshProfile();
+  }, [refreshProfile]);
 
   return (
     <ProfileContext.Provider value={{ profile, loading, refreshProfile }}>

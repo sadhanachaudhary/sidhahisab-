@@ -79,8 +79,7 @@ const LoginWithEmail = () => {
       } else if (tenants.length === 1) {
         await setSelectedTenant(tenants[0]);
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        router.dismissAll();
-        router.push("/(tabs)/home");
+        router.replace("/(tabs)/home");
 
       }
     } catch (err: any) {
@@ -202,8 +201,7 @@ const LoginWithEmail = () => {
             } finally {
               // small delay for UX parity with your previous flow
               await new Promise((resolve) => setTimeout(resolve, 800));
-              router.dismissAll();
-              router.push("/(tabs)/home");
+              router.replace("/(tabs)/home");
               setTenantModalVisible(false);
             }
           }}

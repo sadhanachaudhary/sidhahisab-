@@ -1,0 +1,2 @@
+open app/build/outputs/apk/release/
+./gradlew assembleRelease

@@ -5,7 +5,7 @@ import RnText from '@/components/RnText';
 import KpiGrid from '@/components/ui/piGrid';
 import { Colors } from '@/constants/Colors';
 import inventoryService from '@/services/inventoryService';
-import { getSelectedTenant } from '@/services/TenantService';
+import { useTenant } from '@/context/TenantContext';
 import { Entypo, FontAwesome5, Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from 'react';
@@ -31,6 +31,7 @@ type KpiState = {
 
 export default function Home() {
   const router = useRouter();
+  const { selectedTenant } = useTenant();
   const [modalVisible, setModalVisible] = useState(false);
 
   // ---- KPI state
@@ -47,7 +48,8 @@ export default function Home() {
     (async () => {
       try {
         setLoadingKpi(true);
-        const tenant = await getSelectedTenant();
+        const tenant = selectedTenant;
+        if (!tenant) return;
         // same body you posted in your request logs
         const filter = {
           columns: "*",
@@ -92,7 +94,7 @@ export default function Home() {
         setLoadingKpi(false);
       }
     })();
-  }, []);
+  }, [selectedTenant]);
 
   // Cards derived from KPI
   const dashboardCards = useMemo(

@@ -86,7 +86,7 @@ api.interceptors.response.use(
 
     if (error.response && error.response.status === 401) {
       try {
-        await authService.logout().catch(() => {});
+        await authService.logout().catch(() => { });
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("refreshToken");
         await clearSelectedTenant();

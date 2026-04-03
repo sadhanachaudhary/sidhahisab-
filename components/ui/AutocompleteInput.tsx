@@ -65,7 +65,10 @@ const AutocompleteInput: React.FC<Props> = ({
 
         {open && filtered.length > 0 && (
           <View style={styles.acDropdown}>
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <ScrollView 
+              keyboardShouldPersistTaps="handled" 
+              nestedScrollEnabled={true}
+            >
               {filtered.map((item, idx) => (
                 <TouchableOpacity
                   key={`${item}-${idx}`}

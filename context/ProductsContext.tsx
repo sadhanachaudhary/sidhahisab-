@@ -1,5 +1,4 @@
-// src/context/ProductsContext.tsx
-import { getSelectedTenant } from "@/services/TenantService";
+import { useTenant } from "@/context/TenantContext";
 import inventoryService from "@/services/inventoryService";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
@@ -57,6 +56,7 @@ type ProductsContextValue = {
 const ProductsContext = createContext<ProductsContextValue | null>(null);
 
 export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { selectedTenant } = useTenant();
   const [products, setProducts] = useState<APIProduct[]>([]);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -68,11 +68,9 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [pageSize] = useState<number>(50);
 
   const [search, setSearch] = useState<string>("");
-  // const [localSearch, setLocalSearch] = useState(contextSearch || "");
-  const [searching, setSearching] = useState(false); // shows small loading spinner
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
- const updateProductInContext = (updatedProduct:any) => {
+  const updateProductInContext = (updatedProduct: any) => {
     if (!updatedProduct) return;
     setProducts((prevProducts) =>
       prevProducts.map((p) =>
@@ -83,12 +81,13 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const fetchProducts = useCallback(
     async (pageNumber = 1, q = "") => {
-      if (loading) return; 
-
       try {
         setLoading(true);
-        const tenant = await getSelectedTenant();
-        if (!tenant?.TenantID) throw new Error("Missing tenant");
+        const tenantId = selectedTenant?.TenantID;
+        if (!tenantId) {
+          setProducts([]);
+          return;
+        }
 
         const safeQ = q ? q.replace(/'/g, "''").trim() : "";
         const additionalWhere =
@@ -108,7 +107,7 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           qID: 0,
         };
 
-        const res = await inventoryService.getProducts(filterData, tenant.TenantID);
+        const res = await inventoryService.getProducts(filterData, tenantId);
         const data: PagedResponse<APIProduct> =
           res?.data ?? {
             results: [],
@@ -132,24 +131,21 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         });
       } catch (err) {
         console.error("ProductsProvider.fetchProducts failed", err);
-        setLoading(false)
         setError(String(err));
       } finally {
-
         setLoading(false);
         setLoadingInitial(false);
       }
     },
-    [pageSize, loading]
+    [pageSize, selectedTenant]
   );
 
-  // const updateProductInList = (updatedProduct: APIProduct) => {
-  //   setProducts((prevProducts) =>
-  //     prevProducts.map((p) =>
-  //       p.Product_Id === updatedProduct.Product_Id ? updatedProduct : p
-  //     )
-  //   );
-  // };
+  // Clear and re-fetch when tenant changes
+  useEffect(() => {
+    setProducts([]);
+    setPage(1);
+    fetchProducts(1, search);
+  }, [selectedTenant]);
 
   const forceRefresh = useCallback(async () => {
     await fetchProducts(1, search);
@@ -180,24 +176,16 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const deleteProduct = useCallback(async (productId: number) => {
     try {
-      const tenant = await getSelectedTenant();
-      if (!tenant?.TenantID) throw new Error("Missing tenant");
-      await inventoryService.deleteProduct(String(productId), tenant.TenantID);
-      // update cache locally and refetch current page
+      const tenantId = selectedTenant?.TenantID;
+      if (!tenantId) throw new Error("Missing tenant");
+      await inventoryService.deleteProduct(String(productId), tenantId);
       removeProduct(productId);
-      // refetch current page to keep counts in sync with server
       await fetchProducts(page, search);
     } catch (err) {
       console.error("deleteProduct failed", err);
       throw err;
     }
-  }, [page, search, fetchProducts, removeProduct]);
-
-  useEffect(() => {
-    // initial load once
-    fetchProducts(1, search);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // intentionally empty to run on mount
+  }, [page, search, fetchProducts, removeProduct, selectedTenant]);
 
   return (
     <ProductsContext.Provider value={{
@@ -220,7 +208,6 @@ export const ProductsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       forceRefresh,
       updateProductInContext, 
     }}>
-
       {children}
     </ProductsContext.Provider>
   );

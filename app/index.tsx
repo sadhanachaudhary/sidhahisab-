@@ -1,31 +1,23 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 export default function Index() {
   const [checking, setChecking] = useState(true);
-  const router = useRouter();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const token = await AsyncStorage.getItem("token");
-        console.log(`Token found: ${token}`);
-
-        if (token) {
-          router.replace("/(tabs)/home");   // ✅ correct way
-        } else {
-          router.replace("/auth/loginwithemail"); // ✅ correct way
-        }
-      } catch (e) {
-        console.log("Auth check failed", e);
-        router.replace("/auth/loginwithemail");
+        setIsLoggedIn(!!token);
+      } catch {
+        setIsLoggedIn(false);
       } finally {
         setChecking(false);
       }
     };
-
     checkAuth();
   }, []);
 
@@ -37,5 +29,9 @@ export default function Index() {
     );
   }
 
-  return null;
+  return isLoggedIn ? (
+    <Redirect href="/(tabs)/home" />
+  ) : (
+    <Redirect href="/auth/loginwithemail" />
+  );
 }

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo, useState } from "react";
+import { getSafeKey } from "@/utils/key";
 import {
     Keyboard,
     Modal,
@@ -93,7 +94,7 @@ export default function TenantModal({
                 ) : (
                   filtered.map((raw: RawTenant, idx: number) => {
                     const t = normalizeTenant(raw);
-                    const key = String(t.TenantID ?? idx);
+                    const key = getSafeKey(t.TenantID, idx);
                     return (
                       <TouchableOpacity
                         key={key}
