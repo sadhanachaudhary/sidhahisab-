@@ -18,7 +18,9 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View
+  View,
+  Modal,
+  ActivityIndicator,
 } from "react-native";
 
 /* =========================
@@ -122,7 +124,8 @@ const paymentChip = (s?: string | null) => {
 
 export default function Orders() {
   const router = useRouter();
-  const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, deleteOrder, update } = useOrders();
+  const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, update } = useOrders();
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
 
   useFocusEffect(
@@ -135,14 +138,14 @@ export default function Orders() {
   // client-side filtered view is not required now — server returns filtered results
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let base = q 
+    let base = q
       ? orders.filter((o) => {
-          const c = (o.CustomerName || String(o.CustomerId || "")).toLowerCase();
-          const n = (o.OrderNumber || "").toLowerCase();
-          return c.includes(q) || n.includes(q);
-        })
+        const c = (o.CustomerName || String(o.CustomerId || "")).toLowerCase();
+        const n = (o.OrderNumber || "").toLowerCase();
+        return c.includes(q) || n.includes(q);
+      })
       : orders;
-    
+
     // Issue 10: Local sorting as fallback (latest first)
     return [...base].sort((a, b) => {
       const da = new Date(a.OrderDate || 0).getTime();
@@ -166,15 +169,34 @@ export default function Orders() {
   };
 
   const handleDelete = async (orderId: number) => {
-    try {
-      console.log("Deleting order:", orderId);
-      await orderService.deleteOrder(orderId);
-      // refresh current page and preserve search
-      await fetchOrders(page, search);
-    } catch (e) {
-      console.error("Delete error:", e);
-      Alert.alert("Error", "Failed to delete order");
-    }
+    Alert.alert(
+      "Confirm Delete",
+      "Are you sure you want to delete this order? This action cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              console.log("Deleting order:", orderId);
+              setIsDeleting(true);
+              await orderService.deleteOrder(orderId);
+              await fetchOrders(page, search);
+            } catch (e: any) {
+              console.error("Delete error:", e);
+              const detail = e?.response?.data?.details || e?.response?.data?.message || e?.message || "";
+              Alert.alert(
+                "Delete Failed",
+                detail || "Failed to delete order. It may have already been removed."
+              );
+            } finally {
+              setIsDeleting(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   const wrapHtmlIfNeeded = (raw: string) => {
@@ -303,7 +325,7 @@ export default function Orders() {
 
           {/* Row 2: meta */}
           <View style={styles.metaRow}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.chip, { backgroundColor: sChip.bg }]}
               onPress={() => {
                 // Issue 13: Quick Status Update
@@ -386,6 +408,16 @@ export default function Orders() {
         <Entypo name="plus" size={24} color="#fff" />
       </TouchableOpacity>
 
+      {/* Deletion Loader Modal */}
+      <Modal visible={isDeleting} transparent animationType="fade">
+        <View style={styles.loaderBackdrop}>
+          <View style={styles.loaderContent}>
+            <ActivityIndicator size="large" color={Colors.light.primary} />
+            <RnText style={styles.loaderText}>Deleting Order...</RnText>
+          </View>
+        </View>
+      </Modal>
+
       {/* Controls */}
       <View style={styles.controls}>
         <View style={styles.searchRow}>
@@ -428,7 +460,7 @@ export default function Orders() {
               <RnText style={styles.emptyTitle}>No orders found</RnText>
               <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
               {search.length > 0 && (
-                <TouchableOpacity 
+                <TouchableOpacity
                   onPress={() => onSearchChange("")}
                   style={styles.clearSearchBtn}
                 >
@@ -712,4 +744,29 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   pageBtnText: { fontWeight: "700", color: "#0f172a" },
+
+  // Deletion Loader Styles
+  loaderBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loaderContent: {
+    backgroundColor: "#fff",
+    padding: 30,
+    borderRadius: 20,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  loaderText: {
+    marginTop: 15,
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#333",
+  },
 });

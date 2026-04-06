@@ -1,7 +1,7 @@
+import { Colors } from "@/constants/Colors";
+import { MaterialIcons } from "@expo/vector-icons";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
-import { Colors } from "@/constants/Colors";
 
 type Props = {
   label: string;
@@ -65,8 +65,8 @@ const AutocompleteInput: React.FC<Props> = ({
 
         {open && filtered.length > 0 && (
           <View style={styles.acDropdown}>
-            <ScrollView 
-              keyboardShouldPersistTaps="handled" 
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
               nestedScrollEnabled={true}
             >
               {filtered.map((item, idx) => (

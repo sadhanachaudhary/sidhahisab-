@@ -78,9 +78,10 @@ type APIProduct = {
   ImagePath?: string | null;
   Category_Name?: string | null;
   CategoryId?: string | null;
-
-
-
+  ProductPricingID?: number | null;
+  ProductPricingId?: number | null;
+  InventoryId?: number | null;
+  Inventory_Id?: number | null;
 };
 /** =========Constraints type ================== */
 type PagedResponse<T> = {
@@ -398,6 +399,15 @@ export default function CreateOrderFormScreen() {
 
   const [taxAmount, setTaxAmount] = useState(0);
   const [freightCharges, setFreightCharges] = useState(0);
+  const [paidAmount, setPaidAmount] = useState(0);
+  const [isAmountPaid, setIsAmountPaid] = useState(false);
+  const [advancePaidAmount, setAdvancePaidAmount] = useState(0);
+  const [paymentStatus, setPaymentStatus] = useState<string>("Pending");
+
+  const [serviceCharge, setServiceCharge] = useState(0);
+  const [sgst, setSgst] = useState(0);
+  const [taxNameManual, setTaxNameManual] = useState("");
+  const [taxPercentageManual, setTaxPercentageManual] = useState(0);
 
   const [customLabels, setCustomLabels] = useState<any[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -530,6 +540,22 @@ export default function CreateOrderFormScreen() {
         setTaxAmount(taxVal);
         setFreightCharges(freightVal);
 
+        // Payment status & amounts
+        const paidVal = toNumber(pick(data, ["paidAmount", "PaidAmount"], 0));
+        const isPaidVal = pick(data, ["isAmountpaid", "IsAmountpaid", "isAmountPaid"], false);
+        const advVal = toNumber(pick(data, ["advancePaidAmount", "AdvancePaidAmount"], 0));
+        const payStatus = pick<string>(data, ["paymentStatus", "PaymentStatus"], "Pending");
+
+        setPaidAmount(paidVal);
+        setIsAmountPaid(!!isPaidVal);
+        setAdvancePaidAmount(advVal);
+        setPaymentStatus(payStatus);
+
+        setServiceCharge(toNumber(pick(data, ["serviceCharge", "ServiceCharge"], 0)));
+        setSgst(toNumber(pick(data, ["sgst", "SGST"], 0)));
+        setTaxNameManual(pick<string>(data, ["taxNameManual", "TaxNameManual"], ""));
+        setTaxPercentageManual(toNumber(pick(data, ["taxPercentageManual", "TaxPercentageManual"], 0)));
+
         // Custom labels (array or stringified)
         const rawLabels =
           Array.isArray(data.customfields) ? data.customfields :
@@ -635,8 +661,12 @@ export default function CreateOrderFormScreen() {
   );
   // Ensure Grand Total is correctly derived from totalAmount plus tax and freight
   const grandTotal = useMemo(() => {
-    return +(totalAmount + taxAmount + freightCharges).toFixed(2);
-  }, [totalAmount, taxAmount, freightCharges]);
+    return +(totalAmount + taxAmount + freightCharges + serviceCharge + sgst).toFixed(2);
+  }, [totalAmount, taxAmount, freightCharges, serviceCharge, sgst]);
+  const remainingAmount = useMemo(() => {
+    return +(grandTotal - paidAmount - advancePaidAmount).toFixed(2);
+  }, [grandTotal, paidAmount, advancePaidAmount]);
+
   const roundOffStr = useMemo(() => {
     const diff = +(Math.round(grandTotal) - grandTotal).toFixed(2);
     const sign = diff >= 0 ? "+" : "";
@@ -644,36 +674,67 @@ export default function CreateOrderFormScreen() {
     return `${sign}${abs}`;
   }, [grandTotal]);
 
+  // Keep tax amount in sync with subtotal if a percentage is set
+  useEffect(() => {
+    if (taxPercentageManual > 0) {
+      const calcTax = +(totalAmount * (taxPercentageManual / 100)).toFixed(2);
+      if (calcTax !== taxAmount) {
+        setTaxAmount(calcTax);
+      }
+    }
+  }, [totalAmount, taxPercentageManual]);
+
   /** ---------- Build payloads ---------- */
   const buildCreatePayload = useCallback(() => {
     return {
       customerId: customer,
-      customerType: null,
+      customerType: "",
       orderDate: orderDate.toISOString(),
+      totalAmount: totalAmount,
       grandTotal: grandTotal,
       roundOff: "+0.00",
-      status,
+      status: status || "Draft",
       preparedby: profile?.businessName || "User",
       shippingAddress: shippingAddress || "",
       billingAddress: billingAddress || "",
       paymentMode: "Online",
-      paymentStatus: "Pending",
-      paidAmount: 0,
-      remainingAmount: grandTotal,
-      isAmountpaid: false,
+      paymentStatus: isAmountPaid ? "Paid" : paymentStatus,
+      paidAmount: paidAmount,
+      remainingAmount: remainingAmount,
+      isAmountpaid: isAmountPaid,
+      advancePaidAmount: advancePaidAmount,
       billDiscount: 0,
       totalTax: taxAmount,
       manualTax: taxAmount,
       transportMode: "",
       frightCharges: freightCharges,
-      ReferredBy: "",
+      referredBy: "",
       frightChargeswithtax: freightCharges,
+      serviceCharge: serviceCharge,
+      sgst: sgst,
+      taxNameManual: taxNameManual,
+      taxPercentageManual: taxPercentageManual,
       taxType: "",
       orderType: "Inventory",
-      remarks: null,
+      remarks: remark || "",
       termsAndCondition: terms || "",
       dynamicLevel: "",
       taxbreakdown: "{}",
+      description: topLevelDescription || "",
+      templateCode: "",
+      balanceDueDate: orderDate.toISOString(),
+      currency: "INR",
+      currencyRate: 1,
+      globalOpdNo: "",
+      doctorTokenNo: "",
+      doctorId: "",
+      proformaOrderId: 0,
+      comment: "",
+      proformaStatus: "",
+      proformaAction: "",
+      delivery_type: "",
+      orderNumber: "",
+      istaxincluded: false,
       customfields: JSON.stringify(customLabels.map(cl => ({
         id: cl.id,
         label: cl.label,
@@ -684,51 +745,77 @@ export default function CreateOrderFormScreen() {
         orderId: 0,
         productId: p.productId,
         quantity: Number(p.quantity) || 0,
+        dynamicQuantity: 0,
+        offerDynamicQuantity: 0,
         unitPrice: Number(p.price) || 0,
-        unitID: p.unitID,
+        unitID: Number(p.unitID ?? 0),
         totalPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
         discountPercentage: 0,
         discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
         description: p.description || "",
-        offerQty: p.offerQty ?? 1,
-        offerUnit: p.offerUnit ?? "40",
-        batchNo: p.batchNo ?? "",
+        offerQty: Number(p.offerQty ?? 1),
+        offerUnit: Number(p.offerUnit ?? 40),
         productPricingID: Number(p.productPricingID ?? 0),
         offerProductPricingID: Number(p.offerUnit ? p.productPricingID ?? 0 : 0),
+        remainingQuantity: 0,
+        batchNo: p.batchNo || "",
+        inventoryId: Number(p.inventoryId ?? 0),
+        taxesbreakdown: "",
       })),
     };
-  }, [customer, orderDate, grandTotal, status, orderProducts, shippingAddress, billingAddress, terms]);
+  }, [customer, orderDate, totalAmount, grandTotal, status, orderProducts, shippingAddress, billingAddress, terms, remark, customLabels, taxAmount, freightCharges, serviceCharge, sgst, taxNameManual, taxPercentageManual, isAmountPaid, paymentStatus, paidAmount, advancePaidAmount, remainingAmount, profile, topLevelDescription]);
 
   const buildUpdatePayload = useCallback(
     (orderId: number) => {
       return {
         customerId: customer,
-        customerType: null,
+        customerType: "",
         orderDate: orderDate.toISOString(),
+        totalAmount: totalAmount,
         grandTotal: grandTotal,
         roundOff: "+0.00",
-        status,
+        status: status || "Draft",
         preparedby: profile?.businessName || "User",
         shippingAddress: shippingAddress || "",
         billingAddress: billingAddress || "",
         paymentMode: "Online",
-        paymentStatus: "Pending",
-        paidAmount: 0,
-        remainingAmount: grandTotal,
-        isAmountpaid: false,
+        paymentStatus: isAmountPaid ? "Paid" : paymentStatus,
+        paidAmount: paidAmount,
+        remainingAmount: remainingAmount,
+        isAmountpaid: isAmountPaid,
+        advancePaidAmount: advancePaidAmount,
         billDiscount: 0,
         totalTax: taxAmount,
         manualTax: taxAmount,
         transportMode: "",
         frightCharges: freightCharges,
-        ReferredBy: "",
+        referredBy: "",
         frightChargeswithtax: freightCharges,
+        serviceCharge: serviceCharge,
+        sgst: sgst,
+        taxNameManual: taxNameManual,
+        taxPercentageManual: taxPercentageManual,
         taxType: "",
         orderType: "Inventory",
         remarks: remark ?? "",
         termsAndCondition: terms || "",
         dynamicLevel: "",
         taxbreakdown: "{\"1005\":27.27272727272731}",
+        description: topLevelDescription || "",
+        templateCode: "",
+        balanceDueDate: orderDate.toISOString(),
+        currency: "INR",
+        currencyRate: 1,
+        globalOpdNo: "",
+        doctorTokenNo: "",
+        doctorId: "",
+        proformaOrderId: 0,
+        comment: "",
+        proformaStatus: "",
+        proformaAction: "",
+        delivery_type: "",
+        orderNumber: "",
+        istaxincluded: false,
         customfields: JSON.stringify(customLabels.map(cl => ({
           id: cl.id,
           label: cl.label,
@@ -741,29 +828,43 @@ export default function CreateOrderFormScreen() {
             orderId,
             productId: p.productId,
             quantity: Number(p.quantity) || 0,
+            dynamicQuantity: 0,
+            offerDynamicQuantity: 0,
             unitPrice: Number(p.price) || 0,
-            unitID: p.unitID,
+            unitID: Number(p.unitID ?? 0),
             totalPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
             discountPercentage: 0,
             discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
             description: p.description || "",
-            offerQty: p.offerQty ?? 1,
+            offerQty: Number(p.offerQty ?? 1),
             offerUnit: Number(p.offerUnit ?? 40),
-            batchNo: p.batchNo ?? "",
+            batchNo: p.batchNo || "",
             productPricingID: Number(p.productPricingID ?? 0),
             offerProductPricingID: Number(p.productPricingID ?? 0),
+            remainingQuantity: 0,
+            inventoryId: Number(p.inventoryId ?? 0),
+            taxesbreakdown: "",
           };
           if (p.orderDetailId) base.orderDetailId = p.orderDetailId;
           return base;
         }),
       };
     },
-    [customer, orderDate, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms]
+    [customer, orderDate, totalAmount, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms, paidAmount, isAmountPaid, advancePaidAmount, paymentStatus, remainingAmount, serviceCharge, sgst, taxNameManual, taxPercentageManual, profile, topLevelDescription, customLabels, taxAmount, freightCharges]
   );
   const handleSave = async () => {
     console.log("Saving order...", { customer, orderProducts });
     if (!customer) return Alert.alert("Validation", "Please select a customer");
     if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
+
+    // Check for products with zero IDs which are known to cause backend 500 errors
+    const zeroIdProduct = orderProducts.find(p => p.inventoryId === 0 || p.productPricingID === 0);
+    if (zeroIdProduct) {
+      return Alert.alert(
+        "Invalid Product Data",
+        `Product "${zeroIdProduct.name}" is missing a valid Inventory ID or Pricing ID. This will cause a server error. Please try removing and re-adding it or check your inventory setup.`
+      );
+    }
 
     try {
       setSaving(true);
@@ -1031,9 +1132,11 @@ export default function CreateOrderFormScreen() {
                   name: selectedProduct.Product_Name,
                   price: selectedProduct.Product_Price ?? undefined,
                   categoryId: selectedProduct.CategoryId ?? undefined,
-                  categoryName: selectedProduct.Category_Name ?? undefined
+                  categoryName: selectedProduct.Category_Name ?? undefined,
+                  productPricingID: selectedProduct.ProductPricingID ?? selectedProduct.ProductPricingId ?? 0,
+                  inventoryId: selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? 0,
                 });
-                setProductQuery(""); // clear after add
+                setProductQuery("");
               }
             }}
             rightIconName="add-box"
@@ -1175,7 +1278,11 @@ export default function CreateOrderFormScreen() {
                   placeholder="0.00"
                   keyboardType="numeric"
                   value={String(taxAmount || "")}
-                  onChangeText={(t) => setTaxAmount(parseFloat(t) || 0)}
+                  onChangeText={(t) => {
+                    const val = parseFloat(t) || 0;
+                    setTaxAmount(val);
+                    if (val > 0) setTaxPercentageManual(0);
+                  }}
                 />
               </View>
             </View>
@@ -1207,12 +1314,12 @@ export default function CreateOrderFormScreen() {
                   {saving ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={styles.saveBtnText}>Save Order</Text>
+                    <Text style={styles.saveBtnText}>Save</Text>
                   )}
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.actionBtn} onPress={toggleSummary}>
-                  <MaterialIcons name="expand-more" size={26} color="#fff" />
+                  <MaterialIcons name={summaryOpen ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={30} color="#fff" />
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -1227,12 +1334,75 @@ export default function CreateOrderFormScreen() {
                 </View>
                 <View style={styles.row}>
                   <Text style={styles.label2}>Freight Charges:</Text>
-                  <Text style={styles.value}>₹{freightCharges.toFixed(2)}</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(freightCharges || "")}
+                    onChangeText={(t) => setFreightCharges(parseFloat(t) || 0)}
+                    placeholder="0"
+                  />
                 </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Taxes Manual:</Text>
+                  <View style={{ flexDirection: 'row', gap: 4 }}>
+                    <CustomInput
+                      style={[styles.smallInputSummary, { flex: 0, width: 90 }]}
+                      value={taxNameManual}
+                      onChangeText={setTaxNameManual}
+                      placeholder="Tax Name"
+                    />
+                    <CustomInput
+                      style={[styles.smallInputSummary, { flex: 0, width: 60 }]}
+                      keyboardType="numeric"
+                      value={String(taxPercentageManual || "")}
+                      onChangeText={(t) => {
+                        const p = parseFloat(t) || 0;
+                        setTaxPercentageManual(p);
+                        if (p === 0) setTaxAmount(0);
+                      }}
+                      placeholder="0%"
+                    />
+                  </View>
+                </View>
+
                 <View style={styles.row}>
                   <Text style={styles.label2}>Tax Amount:</Text>
-                  <Text style={styles.value}>₹{taxAmount.toFixed(2)}</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(taxAmount || "")}
+                    onChangeText={(t) => {
+                      const val = parseFloat(t) || 0;
+                      setTaxAmount(val);
+                      if (val > 0) setTaxPercentageManual(0);
+                    }}
+                    placeholder="0"
+                  />
                 </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Service Charge:</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(serviceCharge || "")}
+                    onChangeText={(t) => setServiceCharge(parseFloat(t) || 0)}
+                    placeholder="0"
+                  />
+                </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>SGST:</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(sgst || "")}
+                    onChangeText={(t) => setSgst(parseFloat(t) || 0)}
+                    placeholder="0"
+                  />
+                </View>
+
                 <View style={styles.row}>
                   <Text style={[styles.label2, styles.bold]}>Grand Total:</Text>
                   <Text style={[styles.value, styles.bold]}>₹{grandTotal}</Text>
@@ -1240,6 +1410,71 @@ export default function CreateOrderFormScreen() {
                 <View style={styles.row}>
                   <Text style={styles.label2}>Round off By:</Text>
                   <Text style={styles.value}>{roundOffStr}</Text>
+                </View>
+
+                {/* New Payment Options */}
+                <View style={styles.divider} />
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Paid Amount:</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(paidAmount || "")}
+                    onChangeText={(t) => setPaidAmount(parseFloat(t) || 0)}
+                    placeholder="0"
+                  />
+                </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Mark as PAID:</Text>
+                  <TouchableOpacity
+                    onPress={() => setIsAmountPaid(!isAmountPaid)}
+                    activeOpacity={0.8}
+                    style={{ marginRight: 8 }}
+                  >
+                    <MaterialIcons
+                      name={isAmountPaid ? "check-box" : "check-box-outline-blank"}
+                      size={28}
+                      color={isAmountPaid ? Colors.light.primary : "#9CA3AF"}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Remaining Amount:</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100, backgroundColor: "#f3f4f6" }]}
+                    editable={false}
+                    value={String(remainingAmount)}
+                    placeholder="0"
+                  />
+                </View>
+
+                <View style={styles.row}>
+                  <Text style={styles.label2}>Advance Paid Amount:</Text>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    keyboardType="numeric"
+                    value={String(advancePaidAmount || "")}
+                    onChangeText={(t) => setAdvancePaidAmount(parseFloat(t) || 0)}
+                    placeholder="0"
+                  />
+                </View>
+
+                <View style={[styles.row, { marginTop: 8 }]}>
+                  <View style={{ flex: 1 }}>
+                    <CustomDropdown
+                      label="Payment Status"
+                      value={isAmountPaid ? "Paid" : paymentStatus}
+                      options={["Pending", "Partial", "Paid", "Canceled"]}
+                      onSelect={(val) => {
+                        setPaymentStatus(val);
+                        if (val === "Paid") setIsAmountPaid(true);
+                        else if (val === "Pending" || val === "Partial") setIsAmountPaid(false);
+                      }}
+                    />
+                  </View>
                 </View>
 
                 <View style={styles.divider} />
@@ -1368,6 +1603,15 @@ export default function CreateOrderFormScreen() {
 /** ================== Styles ================== */
 const styles = StyleSheet.create({
   container: { padding: 16 },
+  smallInputSummary: {
+    height: 38,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    paddingHorizontal: 12,
+    fontSize: 14,
+    backgroundColor: "#fff",
+  },
   h1: { fontSize: 20, fontWeight: "800", color: "#111" },
 
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },

@@ -1,9 +1,10 @@
 import TenantModal from '@/components/TenantModal';
 import authService from '@/services/authService';
-import { saveTenants, setSelectedTenant, setUserEmail, setUserId, setUserNames } from '@/services/TenantService';
+import { saveTenants, setUserEmail, setUserId, setUserNames } from '@/services/TenantService';
 import { FontAwesome, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
+import { useTenant } from '@/context/TenantContext';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +26,7 @@ const LoginWithEmail = () => {
   const [error, setError] = useState("");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const { updateSelectedTenant } = useTenant();
   const [tenantModalVisible, setTenantModalVisible] = useState(false);
   const [tenantList, setTenantList] = useState<any[]>([]);
 
@@ -72,15 +74,14 @@ const LoginWithEmail = () => {
       await setUserId(secureResponse.data.userId);
       await setUserNames(secureResponse.data.username);
       await setUserEmail(secureResponse.data.email);
-      await setSelectedTenant(tenants[0]);
+      await updateSelectedTenant(tenants[0]);
       if (tenants.length > 1) {
         setTenantModalVisible(true);
         setTenantList(tenants);
       } else if (tenants.length === 1) {
-        await setSelectedTenant(tenants[0]);
+        await updateSelectedTenant(tenants[0]);
         await new Promise((resolve) => setTimeout(resolve, 1000));
         router.replace("/(tabs)/home");
-
       }
     } catch (err: any) {
       setLoading(false);
@@ -195,7 +196,7 @@ const LoginWithEmail = () => {
           onClose={() => setTenantModalVisible(false)}
           onSelect={async (t) => {
             try {
-              await setSelectedTenant(t);
+              await updateSelectedTenant(t);
             } catch (err) {
               console.error("Error selecting tenant:", err);
             } finally {
@@ -213,18 +214,6 @@ const LoginWithEmail = () => {
 };
 
 // put these helpers near the component (top of file)
-type RawTenant = any;
-type Tenant = { TenantID: number | string; Name?: string; Role?: string };
-
-function normalizeTenant(raw: RawTenant): Tenant {
-  // Map possible backend keys into our consistent shape
-  return {
-    TenantID: raw?.TenantID ?? raw?.tenantId ?? raw?.id ?? raw?.Id ?? 0,
-    Name: raw?.Name ?? raw?.name ?? "",
-    Role: raw?.Role ?? raw?.role ?? "",
-  };
-}
-
 function initials(name?: string) {
   const n = (name || "").trim();
   if (!n) return "?";

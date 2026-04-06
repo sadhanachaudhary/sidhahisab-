@@ -1,2 +1,6 @@
 open app/build/outputs/apk/release/
 ./gradlew assembleRelease
+
+
+
+ ~/Library/Android/sdk/platform-tools/adb kill-server && ~/Library/Android/sdk/platform-tools/adb start-server

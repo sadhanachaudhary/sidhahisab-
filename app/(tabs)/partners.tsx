@@ -421,10 +421,10 @@ const styles = StyleSheet.create({
 
   infoCol: { flex: 1 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  customerName: { fontWeight: "800", color: "#111827", fontSize: 16, maxWidth: "80%" },
+  customerName: { fontWeight: "800", color: "#111827", fontSize: 16, flex: 1 },
 
   badge: {
-    paddingHorizontal: 16, paddingVertical: 0,
+    paddingHorizontal: 8, paddingVertical: 1,
     borderRadius: 999, borderWidth: 1,
   },
   badgeText: { fontSize: 11, fontWeight: "700" },
@@ -432,11 +432,11 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 4,
-    flexWrap: "nowrap",
+    marginTop: 2,
+    gap: 4,
   },
-  metaText: { fontSize: 12, color: "#64748b", maxWidth: "88%" },
-  dot: { marginHorizontal: 8, color: "#94a3b8" },
+  metaText: { fontSize: 12, color: "#64748b", flex: 1 },
+  dot: { marginHorizontal: 4, color: "#94a3b8" },
 
   chipsRow: { flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" },
   chip: {
@@ -454,20 +454,26 @@ const styles = StyleSheet.create({
   chipValue: { fontSize: 12, color: "#0f172a", fontWeight: "700" },
 
   actionContainer: {
-    marginLeft: 10,
+    marginLeft: 12,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 10, // Consistent vertical spacing
+    justifyContent: "flex-start",
+    gap: 12,
+    paddingVertical: 4,
   },
   actionBtn: {
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    width: 38,
+    height: 38,
     borderRadius: 10,
     backgroundColor: "#F8FAFC",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E2E8F0",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   roundIconBtn: {
     width: 32, height: 32, borderRadius: 16,

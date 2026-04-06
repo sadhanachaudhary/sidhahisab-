@@ -51,6 +51,8 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+let isLoggingOut = false;
+
 // ---------- Response interceptor: log + 401 handling ----------
 api.interceptors.response.use(
   (response) => {
@@ -85,14 +87,25 @@ api.interceptors.response.use(
     );
 
     if (error.response && error.response.status === 401) {
+      if (isLoggingOut) return Promise.reject(error);
+      isLoggingOut = true;
+
+      const isLogoutRequest = error.config?.url?.includes('/auth-service/api/Auth/logout');
+
       try {
-        await authService.logout().catch(() => { });
+        if (!isLogoutRequest) {
+          // Attempt server-side logout, ignore failure if token is already invalid
+          await authService.logout().catch(() => { });
+        }
+      } catch (logoutErr) {
+        console.error("Server logout failed:", logoutErr);
+      } finally {
+        // Always clean up local state and redirect to login
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("refreshToken");
         await clearSelectedTenant();
+        isLoggingOut = false;
         router.replace("/auth/loginwithemail");
-      } catch {
-        Alert.alert("Logout Failed", "Something went wrong.");
       }
     }
     return Promise.reject(error);
