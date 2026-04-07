@@ -687,12 +687,12 @@ export default function CreateOrderFormScreen() {
   /** ---------- Build payloads ---------- */
   const buildCreatePayload = useCallback(() => {
     return {
-      customerId: customer,
+      customerId: customer || 0,
       customerType: "",
       orderDate: orderDate.toISOString(),
       totalAmount: totalAmount,
       grandTotal: grandTotal,
-      roundOff: "+0.00",
+      roundOff: roundOffStr,
       status: status || "Draft",
       preparedby: profile?.businessName || "User",
       shippingAddress: shippingAddress || "",
@@ -712,7 +712,7 @@ export default function CreateOrderFormScreen() {
       frightChargeswithtax: freightCharges,
       serviceCharge: serviceCharge,
       sgst: sgst,
-      taxNameManual: taxNameManual,
+      taxNameManual: taxNameManual || "",
       taxPercentageManual: taxPercentageManual,
       taxType: "",
       orderType: "Inventory",
@@ -735,12 +735,12 @@ export default function CreateOrderFormScreen() {
       delivery_type: "",
       orderNumber: "",
       istaxincluded: false,
-      customfields: JSON.stringify(customLabels.map(cl => ({
+      customfields: customLabels.length > 0 ? JSON.stringify(customLabels.map(cl => ({
         id: cl.id,
         label: cl.label,
         value: cl.value,
         isPercentage: false
-      }))),
+      }))) : "[]",
       orderDetails: orderProducts.map((p) => ({
         orderId: 0,
         productId: p.productId,
@@ -754,26 +754,26 @@ export default function CreateOrderFormScreen() {
         discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
         description: p.description || "",
         offerQty: Number(p.offerQty ?? 1),
-        offerUnit: Number(p.offerUnit ?? 40),
+        offerUnit: Number(p.unitID ?? 0),
         productPricingID: Number(p.productPricingID ?? 0),
-        offerProductPricingID: Number(p.offerUnit ? p.productPricingID ?? 0 : 0),
+        offerProductPricingID: Number(p.productPricingID ?? 0),
         remainingQuantity: 0,
         batchNo: p.batchNo || "",
         inventoryId: Number(p.inventoryId ?? 0),
         taxesbreakdown: "[]",
       })),
     };
-  }, [customer, orderDate, totalAmount, grandTotal, status, orderProducts, shippingAddress, billingAddress, terms, remark, customLabels, taxAmount, freightCharges, serviceCharge, sgst, taxNameManual, taxPercentageManual, isAmountPaid, paymentStatus, paidAmount, advancePaidAmount, remainingAmount, profile, topLevelDescription]);
+  }, [customer, orderDate, totalAmount, grandTotal, status, orderProducts, shippingAddress, billingAddress, terms, remark, customLabels, taxAmount, freightCharges, serviceCharge, sgst, taxNameManual, taxPercentageManual, isAmountPaid, paymentStatus, paidAmount, advancePaidAmount, remainingAmount, profile, topLevelDescription, roundOffStr]);
 
   const buildUpdatePayload = useCallback(
     (orderId: number) => {
       return {
-        customerId: customer,
+        customerId: customer || 0,
         customerType: "",
         orderDate: orderDate.toISOString(),
         totalAmount: totalAmount,
         grandTotal: grandTotal,
-        roundOff: "+0.00",
+        roundOff: roundOffStr,
         status: status || "Draft",
         preparedby: profile?.businessName || "User",
         shippingAddress: shippingAddress || "",
@@ -793,14 +793,14 @@ export default function CreateOrderFormScreen() {
         frightChargeswithtax: freightCharges,
         serviceCharge: serviceCharge,
         sgst: sgst,
-        taxNameManual: taxNameManual,
+        taxNameManual: taxNameManual || "",
         taxPercentageManual: taxPercentageManual,
         taxType: "",
         orderType: "Inventory",
         remarks: remark ?? "",
         termsAndCondition: terms || "",
         dynamicLevel: "",
-        taxbreakdown: "{\"1005\":27.27272727272731}",
+        taxbreakdown: "{}",
         description: topLevelDescription || "",
         templateCode: "",
         balanceDueDate: orderDate.toISOString(),
@@ -816,12 +816,12 @@ export default function CreateOrderFormScreen() {
         delivery_type: "",
         orderNumber: "",
         istaxincluded: false,
-        customfields: JSON.stringify(customLabels.map(cl => ({
+        customfields: customLabels.length > 0 ? JSON.stringify(customLabels.map(cl => ({
           id: cl.id,
           label: cl.label,
           value: cl.value,
           isPercentage: false
-        }))),
+        }))) : "[]",
         orderId,
         orderDetails: orderProducts.map((p) => {
           const base: any = {
@@ -837,7 +837,7 @@ export default function CreateOrderFormScreen() {
             discountedPrice: +(Number(p.quantity) * Number(p.price)).toFixed(2),
             description: p.description || "",
             offerQty: Number(p.offerQty ?? 1),
-            offerUnit: Number(p.offerUnit ?? 40),
+            offerUnit: Number(p.unitID ?? 0),
             batchNo: p.batchNo || "",
             productPricingID: Number(p.productPricingID ?? 0),
             offerProductPricingID: Number(p.productPricingID ?? 0),
@@ -850,21 +850,12 @@ export default function CreateOrderFormScreen() {
         }),
       };
     },
-    [customer, orderDate, totalAmount, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms, paidAmount, isAmountPaid, advancePaidAmount, paymentStatus, remainingAmount, serviceCharge, sgst, taxNameManual, taxPercentageManual, profile, topLevelDescription, customLabels, taxAmount, freightCharges]
+    [customer, orderDate, totalAmount, grandTotal, status, orderProducts, remark, shippingAddress, billingAddress, terms, paidAmount, isAmountPaid, advancePaidAmount, paymentStatus, remainingAmount, serviceCharge, sgst, taxNameManual, taxPercentageManual, profile, topLevelDescription, customLabels, taxAmount, freightCharges, roundOffStr]
   );
   const handleSave = async () => {
     console.log("Saving order...", { customer, orderProducts });
     if (!customer) return Alert.alert("Validation", "Please select a customer");
     if (!orderProducts.length) return Alert.alert("Validation", "Please add at least one product");
-
-    // Check for products with zero IDs which are known to cause backend 500 errors
-    const zeroIdProduct = orderProducts.find(p => p.inventoryId === 0 || p.productPricingID === 0);
-    if (zeroIdProduct) {
-      return Alert.alert(
-        "Invalid Product Data",
-        `Product "${zeroIdProduct.name}" is missing a valid Inventory ID or Pricing ID. This will cause a server error in the backend. Please try removing and re-adding it or check your inventory setup.`
-      );
-    }
 
     try {
       setSaving(true);
@@ -1133,8 +1124,8 @@ export default function CreateOrderFormScreen() {
                   price: selectedProduct.Product_Price ?? undefined,
                   categoryId: selectedProduct.CategoryId ?? undefined,
                   categoryName: selectedProduct.Category_Name ?? undefined,
-                  productPricingID: selectedProduct.ProductPricingID ?? selectedProduct.ProductPricingId ?? (selectedProduct as any).productPricingID ?? (selectedProduct as any).productPricingId ?? 0,
-                  inventoryId: selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? (selectedProduct as any).inventoryId ?? 0,
+                  productPricingID: selectedProduct.ProductPricingID ?? selectedProduct.ProductPricingId ?? (selectedProduct as any).productPricingID ?? (selectedProduct as any).productPricingId ?? Number(selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? 0),
+                  inventoryId: Number(selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? (selectedProduct as any).inventoryId ?? 0),
                 });
                 setProductQuery("");
               }
