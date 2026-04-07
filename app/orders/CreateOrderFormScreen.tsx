@@ -760,7 +760,7 @@ export default function CreateOrderFormScreen() {
         remainingQuantity: 0,
         batchNo: p.batchNo || "",
         inventoryId: Number(p.inventoryId ?? 0),
-        taxesbreakdown: "",
+        taxesbreakdown: "[]",
       })),
     };
   }, [customer, orderDate, totalAmount, grandTotal, status, orderProducts, shippingAddress, billingAddress, terms, remark, customLabels, taxAmount, freightCharges, serviceCharge, sgst, taxNameManual, taxPercentageManual, isAmountPaid, paymentStatus, paidAmount, advancePaidAmount, remainingAmount, profile, topLevelDescription]);
@@ -843,7 +843,7 @@ export default function CreateOrderFormScreen() {
             offerProductPricingID: Number(p.productPricingID ?? 0),
             remainingQuantity: 0,
             inventoryId: Number(p.inventoryId ?? 0),
-            taxesbreakdown: "",
+            taxesbreakdown: "[]",
           };
           if (p.orderDetailId) base.orderDetailId = p.orderDetailId;
           return base;
@@ -862,7 +862,7 @@ export default function CreateOrderFormScreen() {
     if (zeroIdProduct) {
       return Alert.alert(
         "Invalid Product Data",
-        `Product "${zeroIdProduct.name}" is missing a valid Inventory ID or Pricing ID. This will cause a server error. Please try removing and re-adding it or check your inventory setup.`
+        `Product "${zeroIdProduct.name}" is missing a valid Inventory ID or Pricing ID. This will cause a server error in the backend. Please try removing and re-adding it or check your inventory setup.`
       );
     }
 
@@ -872,7 +872,7 @@ export default function CreateOrderFormScreen() {
       const tenantId = tenant?.TenantID;
       console.log("TenentId", tenantId);
 
-      // helper: try to pull meaningful order obj from various response shapes
+
       const extractOrderObject = (res: any) => {
         if (!res) return null;
 
@@ -1133,8 +1133,8 @@ export default function CreateOrderFormScreen() {
                   price: selectedProduct.Product_Price ?? undefined,
                   categoryId: selectedProduct.CategoryId ?? undefined,
                   categoryName: selectedProduct.Category_Name ?? undefined,
-                  productPricingID: selectedProduct.ProductPricingID ?? selectedProduct.ProductPricingId ?? 0,
-                  inventoryId: selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? 0,
+                  productPricingID: selectedProduct.ProductPricingID ?? selectedProduct.ProductPricingId ?? (selectedProduct as any).productPricingID ?? (selectedProduct as any).productPricingId ?? 0,
+                  inventoryId: selectedProduct.InventoryId ?? selectedProduct.Inventory_Id ?? (selectedProduct as any).inventoryId ?? 0,
                 });
                 setProductQuery("");
               }
@@ -1259,34 +1259,6 @@ export default function CreateOrderFormScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Tax & Freight Inputs */}
-          <View style={{ marginTop: 20 }}>
-            <Text style={styles.sectionTitle}>Taxes & Charges</Text>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Freight Charges (₹)</Text>
-                <CustomInput
-                  placeholder="0.00"
-                  keyboardType="numeric"
-                  value={String(freightCharges || "")}
-                  onChangeText={(t) => setFreightCharges(parseFloat(t) || 0)}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Tax Amount (₹)</Text>
-                <CustomInput
-                  placeholder="0.00"
-                  keyboardType="numeric"
-                  value={String(taxAmount || "")}
-                  onChangeText={(t) => {
-                    const val = parseFloat(t) || 0;
-                    setTaxAmount(val);
-                    if (val > 0) setTaxPercentageManual(0);
-                  }}
-                />
-              </View>
-            </View>
-          </View>
           {/* Totals */}
           {/* Totals (Expandable Summary) */}
           <View style={{ height: 8 }} />
@@ -1454,10 +1426,10 @@ export default function CreateOrderFormScreen() {
                 <View style={styles.row}>
                   <Text style={styles.label2}>Advance Paid Amount:</Text>
                   <CustomInput
-                    style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                    style={[styles.smallInputSummary, { flex: 0, width: 100, backgroundColor: "#f3f4f6" }]}
+                    editable={false}
                     keyboardType="numeric"
-                    value={String(advancePaidAmount || "")}
-                    onChangeText={(t) => setAdvancePaidAmount(parseFloat(t) || 0)}
+                    value={String(advancePaidAmount || "0")}
                     placeholder="0"
                   />
                 </View>

@@ -2,7 +2,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { router } from "expo-router";
-import { Alert } from 'react-native';
 import authService from './authService';
 import { clearSelectedTenant } from './TenantService';
 
@@ -94,13 +93,11 @@ api.interceptors.response.use(
 
       try {
         if (!isLogoutRequest) {
-          // Attempt server-side logout, ignore failure if token is already invalid
           await authService.logout().catch(() => { });
         }
       } catch (logoutErr) {
         console.error("Server logout failed:", logoutErr);
       } finally {
-        // Always clean up local state and redirect to login
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("refreshToken");
         await clearSelectedTenant();

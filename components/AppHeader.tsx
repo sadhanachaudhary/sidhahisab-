@@ -91,9 +91,18 @@ const ProfileHeader = () => {
       </View>
 
       {/* Tenant Selection Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+      <Modal 
+        visible={modalVisible} 
+        animationType="slide" 
+        transparent 
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <TouchableOpacity 
+          activeOpacity={1} 
+          style={styles.modalBackdrop} 
+          onPress={() => setModalVisible(false)}
+        >
+          <View style={styles.modalSheet} onStartShouldSetResponder={() => true}>
             <Text style={styles.modalTitle}>Switch Tenant</Text>
             <FlatList
               data={tenantList}
@@ -120,7 +129,7 @@ const ProfileHeader = () => {
               )}
             />
           </View>
-        </View>
+        </TouchableOpacity>
       </Modal>
     </>
   );
