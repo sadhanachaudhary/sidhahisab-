@@ -40,7 +40,8 @@ api.interceptors.request.use(async (config) => {
       {
         method: config.method,
         url: `${config.baseURL?.replace(/\/$/, '')}${config.url}`,
-        headers: restHeaders,
+        //  headers: restHeaders,
+        headers: config.headers,
         data: dataPreview,
       },
       null,
