@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
-  controls: { padding: 10 },
+  controls: { paddingHorizontal: 16, paddingVertical: 10 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   searchInput: {
     flex: 1,
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
 
   card: {
     backgroundColor: "#fff",
-    marginHorizontal: 10,
+    marginHorizontal: 18,
     marginBottom: 12,
     padding: 12,
     borderRadius: 16,

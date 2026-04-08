@@ -238,51 +238,51 @@ export default function Products() {
         <SkeletonList count={6} />
       ) : (
         // <>
-          <FlatList
-            ref={flatListRef}
-            data={listData}
-            onScroll={(event) => {
-              scrollOffset.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            keyExtractor={(item, index) => getSafeKey(item.Product_Id, index)}
-            renderItem={renderItem}
-            ListEmptyComponent={
-              <View style={styles.emptyRow}>
-                <MaterialIcons name="search-off" size={48} color="#cbd5e1" />
-                <RnText style={styles.emptyTitle}>No products found</RnText>
-                <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
-                {localSearch.length > 0 && (
-                  <TouchableOpacity 
-                    onPress={() => onSearchChange("")}
-                    style={styles.clearSearchBtn}
-                  >
-                    <RnText style={styles.clearSearchText}>Clear Search</RnText>
-                  </TouchableOpacity>
-                )}
+        <FlatList
+          ref={flatListRef}
+          data={listData}
+          onScroll={(event) => {
+            scrollOffset.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          keyExtractor={(item, index) => getSafeKey(item.Product_Id, index)}
+          renderItem={renderItem}
+          ListEmptyComponent={
+            <View style={styles.emptyRow}>
+              <MaterialIcons name="search-off" size={48} color="#cbd5e1" />
+              <RnText style={styles.emptyTitle}>No products found</RnText>
+              <RnText style={styles.emptyText}>Try adjusting your search query</RnText>
+              {localSearch.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => onSearchChange("")}
+                  style={styles.clearSearchBtn}
+                >
+                  <RnText style={styles.clearSearchText}>Clear Search</RnText>
+                </TouchableOpacity>
+              )}
+            </View>
+          }
+          contentContainerStyle={styles.listContainer}
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            if (!loading && currentPage < pageCount) {
+              fetchProducts(currentPage + 1, localSearch);
+            }
+          }}
+          ListFooterComponent={
+            loading && currentPage < pageCount ? (
+              <View style={{ paddingVertical: 20 }}>
+                <SkeletonList count={2} />
               </View>
-            }
-            contentContainerStyle={styles.listContainer}
-            onEndReachedThreshold={0.5}
-            onEndReached={() => {
-              if (!loading && currentPage < pageCount) {
-                fetchProducts(currentPage + 1, localSearch);
-              }
-            }}
-            ListFooterComponent={
-              loading && currentPage < pageCount ? (
-                <View style={{ paddingVertical: 20 }}>
-                  <SkeletonList count={2} />
-                </View>
-              ) : null
-            }
-          />
+            ) : null
+          }
+        />
 
-          // <View style={styles.floatingButton1} >
-          //   <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
-          //     Page {currentPage} of {pageCount ?? "?"}
-          //   </RnText>
-          // </View>
+        // <View style={styles.floatingButton1} >
+        //   <RnText style={{ fontSize: 12, marginTop: 0, color: "white" }}>
+        //     Page {currentPage} of {pageCount ?? "?"}
+        //   </RnText>
+        // </View>
         // </>
       )}
     </View>
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
     padding: 14,
-    marginHorizontal: 10,
+    marginHorizontal: 6,
     marginBottom: 14,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },

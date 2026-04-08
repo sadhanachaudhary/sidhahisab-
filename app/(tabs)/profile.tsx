@@ -32,7 +32,7 @@ export default function Profile() {
   const handleLogout = async () => {
     try {
       setLoadingLogout(true);
-      await authService.logout().catch(() => {});
+      await authService.logout().catch(() => { });
       await AsyncStorage.multiRemove(["token", "refreshToken"]);
       await clearSelectedTenant();
       router.replace("/auth/loginwithemail");
@@ -58,7 +58,7 @@ export default function Profile() {
     if (!fullUrl) return;
     try {
       await Share.share({ message: fullUrl });
-    } catch {}
+    } catch { }
   };
 
   if (loading || !profile) return <ProfileSkeleton />;
@@ -164,14 +164,14 @@ const MenuItem = ({
 const styles = StyleSheet.create({
   container: {
     paddingBottom: 30,
-    paddingHorizontal: 16,
+    paddingHorizontal: 5,
   },
   headerRow: {
-    marginTop:16,
+    marginTop: 16,
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 16,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     backgroundColor: "#fff",
     borderRadius: 10,
     borderWidth: 1,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
     borderRadius: 10,
-    padding: 12,
+    padding: 16,
   },
   cardLabel: { fontWeight: "800", color: "#334155", marginBottom: 6 },
   linkRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },

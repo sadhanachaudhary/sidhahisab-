@@ -266,7 +266,7 @@ export default function OrderDetailsScreen() {
             <RnText>Order not found.</RnText>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ padding: 5, paddingBottom: 40 }}>
+          <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 40 }}>
             {/* Meta Card */}
             <View style={styles.card}>
               <View style={styles.rowBetween}>

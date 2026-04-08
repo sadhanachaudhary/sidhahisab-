@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     padding: 14,
-    marginHorizontal: 8,
+    marginHorizontal: 16,
     marginVertical: 6,
     backgroundColor: "#fff",
     borderRadius: 16,

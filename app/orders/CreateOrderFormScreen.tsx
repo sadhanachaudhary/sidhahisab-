@@ -1586,7 +1586,7 @@ export default function CreateOrderFormScreen() {
 
 /** ================== Styles ================== */
 const styles = StyleSheet.create({
-  container: { padding: 3, paddingTop: 16 },
+  container: { padding: 1, paddingTop: 18 },
   smallInputSummary: {
     height: 38,
     borderRadius: 8,

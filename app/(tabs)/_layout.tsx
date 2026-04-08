@@ -18,15 +18,12 @@ export default function TabLayout() {
           backgroundColor: Colors.light.background,
           height: 120,
         },
-        headerTitle: () => (
-          <View style={{ marginLeft: 8 }}>
-            <AppHeader />
-          </View>
-        ),
+        headerTitle: () => <AppHeader />,
+        headerTitleAlign: "left",
         headerLeft: () => (
           <Image
             source={require("../../assets/images/logo.png")}
-            style={{ width: 48, height: 48, marginLeft: 16 }}
+            style={{ width: 44, height: 44, marginLeft: 16 }}
             resizeMode="contain"
           />
         ),

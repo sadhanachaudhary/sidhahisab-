@@ -1,10 +1,10 @@
 import { Colors } from "@/constants/Colors";
-import NotificationService from "@/services/NotificationService";
 import { useTenant } from "@/context/TenantContext";
+import NotificationService from "@/services/NotificationService";
 import {
   getTenants,
 } from "@/services/TenantService";
-import { hp, wp } from "@/utils";
+import { wp } from "@/utils";
 import { getSafeKey } from "@/utils/key";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -57,49 +57,36 @@ const ProfileHeader = () => {
     <>
       <View style={styles.titleContainer}>
         {/* Tenant Dropdown */}
-        <TouchableOpacity onPress={() => setModalVisible(true)}>
+        <TouchableOpacity
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.7}
+        >
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={styles.title}>
+            <Text
+              style={styles.title}
+              numberOfLines={2}
+              ellipsizeMode="tail"
+            >
               {selectedTenant ? selectedTenant.Name : "Select Tenant"}
             </Text>
-            <MaterialIcons name="arrow-drop-down" size={24} color="#a64cf2" />
+            <MaterialIcons name="arrow-drop-down" size={24} color="#a64cf2" style={{ marginLeft: -2 }} />
           </View>
-          <Text style={styles.roleText}>
+          <Text style={styles.roleText} numberOfLines={1}>
             {selectedTenant ? selectedTenant.Role : ""}
           </Text>
         </TouchableOpacity>
-
-        {/* Notifications -> navigates to /notifications */}
-        {/* <TouchableOpacity
-          style={styles.notificationContainer}
-          onPress={() => router.push("/notifications")}
-          activeOpacity={0.8}
-        >
-          <MaterialIcons
-            name="notifications-none"
-            size={24}
-            color={Colors.dark.greenText}
-          />
-          {unread > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
-                {unread > 99 ? "99+" : unread}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity> */}
       </View>
 
       {/* Tenant Selection Modal */}
-      <Modal 
-        visible={modalVisible} 
-        animationType="slide" 
-        transparent 
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent
         onRequestClose={() => setModalVisible(false)}
       >
-        <TouchableOpacity 
-          activeOpacity={1} 
-          style={styles.modalBackdrop} 
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.modalBackdrop}
           onPress={() => setModalVisible(false)}
         >
           <View style={styles.modalSheet} onStartShouldSetResponder={() => true}>
@@ -138,13 +125,11 @@ const ProfileHeader = () => {
 export default ProfileHeader;
 
 const styles = StyleSheet.create({
-  title: { fontSize: 20, fontWeight: "800", color: "#a64cf2" },
-  roleText: { fontSize: 14, fontWeight: "600", color: "#555" },
+  title: { fontSize: 18, fontWeight: "800", color: "#a64cf2", flexShrink: 1 },
+  roleText: { fontSize: 13, fontWeight: "600", color: "#64748b", marginTop: -2 },
   titleContainer: {
-    flexDirection: "row",
-    paddingVertical: hp(1),
-    alignItems: "center",
-    justifyContent: "space-between",
+    paddingVertical: 4,
+    paddingHorizontal: 0,
   },
   notificationContainer: {
     padding: wp(2),
@@ -176,8 +161,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    padding: 20,
     maxHeight: "60%",
+    padding: 16,
   },
   modalItem: {
     flexDirection: "row",

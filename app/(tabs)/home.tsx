@@ -4,8 +4,8 @@ import ScrollContainer from '@/components/RnScrollContainer';
 import RnText from '@/components/RnText';
 import KpiGrid from '@/components/ui/piGrid';
 import { Colors } from '@/constants/Colors';
-import inventoryService from '@/services/inventoryService';
 import { useTenant } from '@/context/TenantContext';
+import inventoryService from '@/services/inventoryService';
 import { Entypo, FontAwesome5, Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from 'react';
@@ -63,7 +63,7 @@ export default function Home() {
           qID: 0,
         };
 
-        const res = await inventoryService.getDashboardKPI(tenant?.TenantID, filter);
+        const res = await inventoryService.getDashboardKPI(String(tenant?.TenantID), filter);
         const results: any[] = res?.data?.results ?? [];
 
         // Helpers
@@ -152,8 +152,8 @@ export default function Home() {
           <KpiGrid
             items={dashboardCards}
             loading={loadingKpi}
-            columns={2}             // keep your 2-col layout
-            cardWidth={cardWidth}   // you already compute this
+            columns={2}
+            cardWidth={cardWidth}
           />
         </View>
 
@@ -167,7 +167,7 @@ export default function Home() {
               labels: trendLabels,
               datasets: [{ data: trendValues, strokeWidth: 2 }],
             }}
-            width={screenWidth}
+            width={screenWidth - 32}
             height={220}
             yAxisLabel="₹"
             chartConfig={{
