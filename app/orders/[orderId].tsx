@@ -4,13 +4,13 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import * as Sharing from "expo-sharing";
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import ScrollContainer from "@/components/RnScrollContainer";
@@ -30,6 +30,7 @@ type OrderDetailLine = {
   totalPrice: number;
   discountPercentage?: number | null;
   discountedPrice?: number | null;
+  unitName?: string | null;
 };
 
 type Order = {
@@ -52,6 +53,13 @@ type Order = {
   remarks?: string | null;
   termsAndCondition?: string | null;
   orderDetails?: OrderDetailLine[];
+  // NEW
+  manualTax?: number | null;
+  frightCharges?: number | null;
+  serviceCharge?: number | null;
+  sgst?: number | null;
+  advancePaidAmount?: number | null;
+  roundOff?: string | null;
 };
 
 export default function OrderDetailsScreen() {
@@ -100,18 +108,25 @@ export default function OrderDetailsScreen() {
           termsAndCondition: d.termsAndCondition ?? null,
           orderDetails: Array.isArray(d.orderDetails)
             ? d.orderDetails.map((x: any) => ({
-                orderId: x.orderId,
-                productId: x.productId,
-                productName: x.productName ?? null,
-                description: x.description ?? null,
-                quantity: Number(x.quantity || 0),
-                unitPrice: Number(x.unitPrice || 0),
-                totalPrice: Number(x.totalPrice || (x.quantity || 0) * (x.unitPrice || 0)),
-                discountPercentage: x.discountPercentage ?? null,
-                discountedPrice:
-                  x.discountedPrice ?? Number((x.quantity || 0) * (x.unitPrice || 0)),
-              }))
+              orderId: x.orderId,
+              productId: x.productId,
+              productName: x.productName ?? (x.product?.name) ?? null,
+              description: x.description ?? null,
+              quantity: Number(x.quantity || 0),
+              unitPrice: Number(x.unitPrice || 0),
+              totalPrice: Number(x.totalPrice || (x.quantity || 0) * (x.unitPrice || 0)),
+              discountPercentage: x.discountPercentage ?? null,
+              discountedPrice:
+                x.discountedPrice ?? Number((x.quantity || 0) * (x.unitPrice || 0)),
+              unitName: x.unitName ?? (x.unit?.name) ?? null,
+            }))
             : [],
+          manualTax: d.manualTax ?? null,
+          frightCharges: d.frightCharges ?? null,
+          serviceCharge: d.serviceCharge ?? null,
+          sgst: d.sgst ?? null,
+          advancePaidAmount: d.advancePaidAmount ?? null,
+          roundOff: d.roundOff ?? null,
         };
 
         setOrder(mapped);
@@ -175,24 +190,26 @@ export default function OrderDetailsScreen() {
     } finally {
       setPrinting(false);
     }
-    // Fallback HTML (simple)
+
+    // Fallback HTML (complete list)
     try {
-      const items = safeParse<any[]>(order.orderDetails, []);
-      const first = items?.[0];
-      const lineName =
-        (first?.productName ?? order.orderNumber ?? `Order #${order.orderId}`) as string;
-      const qty = Number(first?.quantity ?? 1);
-      const amount = Number(order.grandTotal ?? order.totalAmount ?? 0);
       const fallbackHtml = buildInvoiceHTML({
-        orderId: order.orderId,
         orderNumber: order.orderNumber ?? `ORD-${order.orderId}`,
         customer: order.customerName || `#${order.customerId || "-"}`,
         date: fmtDate(order.orderDate),
         status: order.status || "-",
+        paymentMode: order.paymentMode || "-",
         paymentStatus: order.paymentStatus || "-",
-        line: lineName,
-        qty,
-        total: amount.toFixed(2),
+        items: order.orderDetails || [],
+        subtotal: order.totalAmount ?? 0,
+        tax: order.totalTax ?? 0,
+        discount: order.totalDiscount ?? 0,
+        serviceCharge: order.serviceCharge ?? 0,
+        freight: order.frightCharges ?? 0,
+        roundOff: order.roundOff || "0.00",
+        grandTotal: order.grandTotal ?? 0,
+        paid: order.paidAmount ?? 0,
+        remaining: order.remainingAmount ?? 0,
       });
 
       if (Platform.OS === "ios") {
@@ -249,7 +266,7 @@ export default function OrderDetailsScreen() {
             <RnText>Order not found.</RnText>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40 }}>
+          <ScrollView contentContainerStyle={{ padding: 5, paddingBottom: 40 }}>
             {/* Meta Card */}
             <View style={styles.card}>
               <View style={styles.rowBetween}>
@@ -326,7 +343,9 @@ export default function OrderDetailsScreen() {
                         <RnText style={styles.tdSub}>{it.description}</RnText>
                       )}
                     </View>
-                    <RnText style={[styles.td, { flex: 1 }]}>{it.quantity}</RnText>
+                    <RnText style={[styles.td, { flex: 1 }]}>
+                      {it.quantity} {it.unitName || ""}
+                    </RnText>
                     <RnText style={[styles.td, { flex: 1.3 }]}>{money(it.unitPrice)}</RnText>
                     <RnText style={[styles.td, { flex: 1.5, textAlign: "right" }]}>
                       {money(it.totalPrice)}
@@ -339,25 +358,88 @@ export default function OrderDetailsScreen() {
                 </View>
               )}
 
-              {/* Totals */}
-              <View style={styles.totalRow}>
-                <RnText style={styles.totalLabel}>Grand Total</RnText>
-                <RnText style={styles.totalValue}>
-                  {money(order.grandTotal ?? order.totalAmount)}
+              {/* Totals Section */}
+              <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: "#f3f4f6", paddingTop: 8 }}>
+                <View style={styles.totalRowSmall}>
+                  <RnText style={styles.totalLabelSmall}>Subtotal</RnText>
+                  <RnText style={styles.totalValueSmall}>{money(order.totalAmount)}</RnText>
+                </View>
+                {!!order.manualTax && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>Tax</RnText>
+                    <RnText style={styles.totalValueSmall}>{money(order.manualTax)}</RnText>
+                  </View>
+                )}
+                {!!order.sgst && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>SGST</RnText>
+                    <RnText style={styles.totalValueSmall}>{money(order.sgst)}</RnText>
+                  </View>
+                )}
+                {!!order.frightCharges && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>Freight</RnText>
+                    <RnText style={styles.totalValueSmall}>{money(order.frightCharges)}</RnText>
+                  </View>
+                )}
+                {!!order.serviceCharge && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>Service Charge</RnText>
+                    <RnText style={styles.totalValueSmall}>{money(order.serviceCharge)}</RnText>
+                  </View>
+                )}
+                {!!order.totalDiscount && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>Discount</RnText>
+                    <RnText style={styles.totalValueSmall}>-{money(order.totalDiscount)}</RnText>
+                  </View>
+                )}
+                {!!order.roundOff && order.roundOff !== "0.00" && order.roundOff !== "+0.00" && (
+                  <View style={styles.totalRowSmall}>
+                    <RnText style={styles.totalLabelSmall}>Round Off</RnText>
+                    <RnText style={styles.totalValueSmall}>{order.roundOff}</RnText>
+                  </View>
+                )}
+                <View style={[styles.totalRow, { borderTopWidth: 1, borderTopColor: "#e5e7eb", marginTop: 6 }]}>
+                  <RnText style={styles.totalLabel}>Grand Total</RnText>
+                  <RnText style={styles.totalValue}>
+                    {money(order.grandTotal ?? order.totalAmount)}
+                  </RnText>
+                </View>
+              </View>
+            </View>
+
+            {/* Payment Summary Section */}
+            <View style={styles.card}>
+              <RnText style={styles.sectionTitle}>Payment Summary</RnText>
+
+              <View style={styles.metaRow}>
+                <RnText style={styles.metaLabel}>Order Total</RnText>
+                <RnText style={styles.metaValue}>{money(order.grandTotal)}</RnText>
+              </View>
+
+              <View style={styles.metaRow}>
+                <RnText style={styles.metaLabel}>Paid Amount</RnText>
+                <RnText style={[styles.metaValue, { color: Colors.light.primary }]}>
+                  {money(order.paidAmount)}
                 </RnText>
               </View>
-              {!!order.totalTax && (
-                <View style={styles.totalRow}>
-                  <RnText style={styles.totalLabel}>Tax</RnText>
-                  <RnText style={styles.totalValue}>{money(order.totalTax)}</RnText>
+
+              {!!order.advancePaidAmount && (
+                <View style={styles.metaRow}>
+                  <RnText style={styles.metaLabel}>Advance Paid</RnText>
+                  <RnText style={styles.metaValue}>{money(order.advancePaidAmount)}</RnText>
                 </View>
               )}
-              {!!order.totalDiscount && (
-                <View style={styles.totalRow}>
-                  <RnText style={styles.totalLabel}>Discount</RnText>
-                  <RnText style={styles.totalValue}>{money(order.totalDiscount)}</RnText>
-                </View>
-              )}
+
+              <View style={[styles.metaRow, { marginTop: 10, paddingTop: 6, borderTopWidth: 1, borderTopColor: "#f3f4f6" }]}>
+                <RnText style={[styles.metaLabel, { fontWeight: "700", color: "#374151" }]}>
+                  Remaining (Pending)
+                </RnText>
+                <RnText style={[styles.metaValue, { fontWeight: "800", color: "#c62828", fontSize: 15 }]}>
+                  {money(order.remainingAmount)}
+                </RnText>
+              </View>
             </View>
 
             {/* Notes */}
@@ -417,70 +499,111 @@ function badgeColor(status?: string | null) {
   return { color: "#374151" };
 }
 
-/* ---------- simple fallback HTML ---------- */
+/* ---------- detailed fallback HTML ---------- */
 function buildInvoiceHTML(o: {
-  orderId: number;
   orderNumber: string;
   customer: string;
   date: string;
   status: string;
+  paymentMode: string;
   paymentStatus: string;
-  line: string;
-  qty: number;
-  total: string;
+  items: OrderDetailLine[];
+  subtotal: number;
+  tax: number;
+  discount: number;
+  serviceCharge: number;
+  freight: number;
+  roundOff: string;
+  grandTotal: number;
+  paid: number;
+  remaining: number;
 }) {
+  const itemsHtml = o.items.map(it => `
+    <tr>
+      <td>${it.productName || "Item"}</td>
+      <td>${it.quantity} ${it.unitName || ""}</td>
+      <td class="right">₹${Number(it.unitPrice || 0).toFixed(2)}</td>
+      <td class="right">₹${Number(it.totalPrice || 0).toFixed(2)}</td>
+    </tr>
+  `).join("");
+
   return `
   <html>
     <head>
       <meta name="viewport" content="width=device-width, initial-scale=1"/>
       <style>
         body { font-family: -apple-system, Segoe UI, Roboto, Arial; margin: 24px; color: #111; }
-        .header { display:flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-        .brand { font-weight: 700; font-size: 18px; }
-        .title { font-size: 22px; font-weight: 700; margin: 8px 0 16px; }
-        .meta { margin-bottom: 16px; }
-        .meta div { margin: 4px 0; }
-        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        th, td { border: 1px solid #e5e7eb; padding: 10px; text-align: left; font-size: 14px; }
-        th { background: #f9fafb; }
-        .totalRow td { font-weight: 700; }
+        .header { display:flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 2px solid #eee; padding-bottom: 12px; }
+        .brand { font-weight: 800; font-size: 24px; color: ${Colors.light.primary}; }
+        .title { font-size: 20px; font-weight: 700; margin: 0; }
+        .meta { display: flex; gap: 40px; margin-bottom: 24px; }
+        .meta-group { flex: 1; }
+        .meta-group div { margin: 4px 0; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border-bottom: 1px solid #eee; padding: 12px 10px; text-align: left; font-size: 14px; }
+        th { background: #f8fafc; font-weight: 700; color: #64748b; }
         .right { text-align:right; }
-        .muted { color: #666; font-size: 12px; }
+        .totals-container { width: 100%; display: flex; justify-content: flex-end; margin-top: 20px; }
+        .totals-table { width: 250px; }
+        .totals-table td { border: none; padding: 6px 10px; }
+        .grand-total { font-weight: 800; font-size: 16px; border-top: 1px solid #eee !important; margin-top: 10px; }
+        .payment-summary { margin-top: 40px; padding: 16px; background: #f8fafc; border-radius: 8px; }
+        .payment-summary h3 { margin: 0 0 12px; font-size: 16px; }
+        .pending { color: #c62828; font-weight: 700; }
       </style>
     </head>
     <body>
       <div class="header">
-        <div class="brand">Invoice</div>
-        <div class="muted">Generated via App</div>
+        <div class="brand">TAX INVOICE</div>
+        <div class="title">${o.orderNumber}</div>
       </div>
-      <div class="title">${o.orderNumber}</div>
       <div class="meta">
-        <div><b>Customer:</b> ${o.customer}</div>
-        <div><b>Date:</b> ${o.date}</div>
-        <div><b>Status:</b> ${o.status} · ${o.paymentStatus}</div>
+        <div class="meta-group">
+          <div><b>Customer:</b> ${o.customer}</div>
+          <div><b>Date:</b> ${o.date}</div>
+        </div>
+        <div class="meta-group">
+          <div><b>Payment:</b> ${o.paymentMode}</div>
+          <div><b>Status:</b> ${o.status} / ${o.paymentStatus}</div>
+        </div>
       </div>
       <table>
         <thead>
           <tr>
-            <th style="width: 50%">Description</th>
+            <th style="width: 45%">Description</th>
             <th style="width: 15%">Qty</th>
-            <th style="width: 20%">Order ID</th>
-            <th style="width: 15%" class="right">Amount</th>
+            <th style="width: 20%" class="right">Price</th>
+            <th style="width: 20%" class="right">Amount</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>${o.line}</td>
-            <td>${o.qty}</td>
-            <td>${o.orderId}</td>
-            <td class="right">₹${o.total}</td>
-          </tr>
-          <tr class="totalRow">
-            <td colspan="3" class="right">Grand Total</td>
-            <td class="right">₹${o.total}</td>
-          </tr>
+          ${itemsHtml}
         </tbody>
       </table>
+
+      <div class="totals-container">
+        <table class="totals-table">
+          <tr><td>Subtotal</td><td class="right">₹${o.subtotal.toFixed(2)}</td></tr>
+          ${o.tax > 0 ? `<tr><td>Tax</td><td class="right">₹${o.tax.toFixed(2)}</td></tr>` : ""}
+          ${o.freight > 0 ? `<tr><td>Freight</td><td class="right">₹${o.freight.toFixed(2)}</td></tr>` : ""}
+          ${o.serviceCharge > 0 ? `<tr><td>Service Charge</td><td class="right">₹${o.serviceCharge.toFixed(2)}</td></tr>` : ""}
+          ${o.discount > 0 ? `<tr><td>Discount</td><td class="right">-₹${o.discount.toFixed(2)}</td></tr>` : ""}
+          ${o.roundOff !== "0.00" && o.roundOff !== "+0.00" ? `<tr><td>Round Off</td><td class="right">${o.roundOff}</td></tr>` : ""}
+          <tr class="grand-total"><td><b>GRAND TOTAL</b></td><td class="right"><b>₹${o.grandTotal.toFixed(2)}</b></td></tr>
+        </table>
+      </div>
+
+      <div class="payment-summary">
+        <h3>Payment Tracking</h3>
+        <div style="display: flex; justify-content: space-between;">
+          <span>Paid Amount:</span>
+          <span>₹${o.paid.toFixed(2)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+          <span><b>Remaining (Pending):</b></span>
+          <span class="pending"><b>₹${o.remaining.toFixed(2)}</b></span>
+        </div>
+      </div>
     </body>
   </html>`;
 }
@@ -573,4 +696,12 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontWeight: "700", color: "#111" },
   totalValue: { fontWeight: "700", color: "#111" },
+
+  totalRowSmall: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginVertical: 2,
+  },
+  totalLabelSmall: { fontSize: 13, color: "#666" },
+  totalValueSmall: { fontSize: 13, color: "#333", fontWeight: "500" },
 });
