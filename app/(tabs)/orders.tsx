@@ -126,6 +126,7 @@ export default function Orders() {
   const router = useRouter();
   const { orders, loading, page, pageCount, rowCount, search, setSearch, fetchOrders, update } = useOrders();
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isSharing, setIsSharing] = React.useState(false);
 
 
   useFocusEffect(
@@ -228,16 +229,44 @@ export default function Orders() {
   };
 
   const handlePrintInvoice = async (order: APIOrder) => {
+    let htmlDoc = "";
     try {
+      setIsSharing(true);
       const tenant = await getSelectedTenant();
       const tenantId = tenant?.TenantID;
 
       // 1) Try server HTML
       const res = await orderService.iinvoiceHtml(tenantId, order.OrderId);
-      const serverHtml: string = typeof res?.data === "string" ? res.data : String(res?.data ?? "");
+      const serverHtml = typeof res?.data === "string" ? res.data : String(res?.data ?? "");
+      if (serverHtml && serverHtml.length > 50) {
+        htmlDoc = wrapHtmlIfNeeded(serverHtml);
+      }
+    } catch (err) {
+      console.warn("Invoice HTML fetch failed, falling back:", err);
+    }
 
-      const htmlDoc = wrapHtmlIfNeeded(serverHtml);
+    if (!htmlDoc) {
+      // 2) Fallback to local HTML
+      const items = safeParseLocal<Array<any>>(order.OrderDetails, []);
+      const first = items?.[0];
+      const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
+      const qty = Number(first?.Quantity ?? 1);
+      const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
 
+      htmlDoc = buildInvoiceHTML({
+        orderId: order.OrderId,
+        orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
+        customer: order.CustomerName || `#${order.CustomerId || "-"}`,
+        date: formatDateLocal(order.OrderDate),
+        status: order.Status || "-",
+        paymentStatus: order.PaymentStatus || "-",
+        line: lineName,
+        qty,
+        total: amount.toFixed(2),
+      });
+    }
+
+    try {
       if (Platform.OS === "ios") {
         await Print.printAsync({ html: htmlDoc });
       } else {
@@ -249,44 +278,15 @@ export default function Orders() {
           });
         }
       }
-      return;
-    } catch (err) {
-      console.warn("Invoice HTML fetch/print failed, falling back:", err);
-    }
-
-    // 2) Fallback to your local HTML (keeps your current behavior)
-    const items = safeParseLocal<Array<any>>(order.OrderDetails, []);
-    const first = items?.[0];
-    const lineName = (first?.Productname ?? order.OrderNumber ?? `Order #${order.OrderId}`) as string;
-    const qty = Number(first?.Quantity ?? 1);
-    const amount = Number(order.GrandTotal ?? order.TotalAmount ?? 0);
-
-    const fallbackHtml = buildInvoiceHTML({
-      orderId: order.OrderId,
-      orderNumber: order.OrderNumber ?? `ORD-${order.OrderId}`,
-      customer: order.CustomerName || `#${order.CustomerId || "-"}`,
-      date: formatDateLocal(order.OrderDate),
-      status: order.Status || "-",
-      paymentStatus: order.PaymentStatus || "-",
-      line: lineName,
-      qty,
-      total: amount.toFixed(2),
-    });
-
-    try {
-      if (Platform.OS === "ios") {
-        await Print.printAsync({ html: fallbackHtml });
+    } catch (e: any) {
+      // Suppress error if user simply cancels the print dialog
+      if (e?.code === "ERR_PRINT_INCOMPLETE" || String(e).includes("cancelled")) {
+        console.log("Print operation cancelled by user");
       } else {
-        const { uri } = await Print.printToFileAsync({ html: fallbackHtml });
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "application/pdf",
-            dialogTitle: `Invoice ${order.OrderNumber || order.OrderId}`,
-          });
-        }
+        console.error("Print operation error:", e);
       }
-    } catch (e) {
-      console.error("Print fallback error:", e);
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -377,14 +377,17 @@ export default function Orders() {
 
             <View style={styles.chipsWrap}>
               <TouchableOpacity
-                style={[styles.chip, { backgroundColor: sChip.bg }]}
+                style={[styles.chip, { backgroundColor: "#f5f3ff", borderColor: "#ddd6fe" }]}
                 onPress={() => handlePrintInvoice(item)}
               >
-                <RnText style={[styles.actionText, { color: Colors.light.primary }]}>Share</RnText>
+                <MaterialIcons name="share" size={18} color={Colors.light.primary} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={[styles.chip, { backgroundColor: pChip.bg }]} onPress={() => handleDelete(item.OrderId)}>
-                <RnText style={[styles.actionText, { color: "#e53935" }]}>Delete</RnText>
+              <TouchableOpacity
+                style={[styles.chip, { backgroundColor: "#fff1f2", borderColor: "#fecdd3" }]}
+                onPress={() => handleDelete(item.OrderId)}
+              >
+                <MaterialIcons name="delete" size={18} color="#e53935" />
               </TouchableOpacity>
             </View>
           </View>
@@ -417,6 +420,15 @@ export default function Orders() {
           </View>
         </View>
       </Modal>
+      {/* Sharing Loader Overlay (Using View instead of Modal to avoid iOS Print conflicts) */}
+      {isSharing && (
+        <View style={[StyleSheet.absoluteFill, styles.loaderBackdrop, { zIndex: 9999 }]}>
+          <View style={styles.loaderContent}>
+            <ActivityIndicator size="large" color={Colors.light.primary} />
+            <RnText style={styles.loaderText}>Preparing Invoice...</RnText>
+          </View>
+        </View>
+      )}
 
       {/* Controls */}
       <View style={styles.controls}>

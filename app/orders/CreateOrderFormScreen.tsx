@@ -19,9 +19,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } fro
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -31,6 +33,8 @@ import {
   UIManager,
   View
 } from "react-native";
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 
 /** ================== Types OrderStatus ================== */
@@ -419,6 +423,7 @@ export default function CreateOrderFormScreen() {
 
   const [saving, setSaving] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [selectedProductForAdding, setSelectedProductForAdding] = useState<APIProduct | null>(null);
 
 
   /** ---------- Custom label helpers ---------- */
@@ -436,7 +441,7 @@ export default function CreateOrderFormScreen() {
     UIManager.setLayoutAnimationEnabledExperimental(true);
   }
 
-  const [summaryOpen, setSummaryOpen] = useState<boolean>(true);
+  const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
 
   const toggleSummary = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -604,12 +609,12 @@ export default function CreateOrderFormScreen() {
 
 
   /** ---------- Product add / update / remove ---------- */
-  const addProductToOrder = (selected: Product) => {
+  const addProductToOrder = (selected: Product, initial?: Partial<OrderRow>) => {
     if (orderProducts.some((p) => p.productId === selected.productId)) {
       Alert.alert("Already Added", "This product is already in the order.");
       return;
     }
-    // try to infer unit from product -> UnitName -> unitsList
+    // try to infer unit
     let inferredUnitId: number | undefined;
     const unitNameFromProduct = (products.find(p => p.Product_Id === selected.productId)?.UnitName ?? "").trim();
     if (unitNameFromProduct) {
@@ -618,23 +623,22 @@ export default function CreateOrderFormScreen() {
     }
     if (!inferredUnitId) inferredUnitId = unitsList?.[0]?.unitID ?? 4;
 
-    const basePrice = Number(selected.price ?? 0);
+    const basePrice = Number(initial?.price ?? selected.price ?? 0);
     const newItem: OrderRow = {
       id: Date.now().toString(),
       name: selected.name,
       productId: selected.productId,
-      quantity: 1,
+      quantity: initial?.quantity ?? 1,
       price: basePrice,
-      description: "",
-      amount: +(1 * basePrice).toFixed(2),
+      description: initial?.description ?? "",
+      amount: +((initial?.quantity ?? 1) * basePrice).toFixed(2),
       productPricingID: selected.productPricingID ?? 0,
       inventoryId: selected.inventoryId ?? 0,
-      unitID: inferredUnitId,
+      unitID: initial?.unitID ?? inferredUnitId,
       offerQty: null,
       offerUnit: null,
       batchNo: "",
       orderDetailId: undefined,
-      // NEW
       categoryId: selected.categoryId ?? (selected as any).Category_Id ?? undefined,
       categoryName: selected.categoryName ?? (selected as any).Category_Name ?? undefined,
     };
@@ -973,30 +977,29 @@ export default function CreateOrderFormScreen() {
       headerStyle: { backgroundColor: Colors.dark.primary },
       headerTintColor: Colors.dark.white,
       headerRight: () => (
-        <View style={{ backgroundColor: Colors.dark.white, paddingHorizontal: 2, paddingVertical: 2, borderRadius: 18 }}>
-          <TouchableOpacity
-            onPress={handleSave}
-            disabled={saving}
-            style={{
-              width: '100%',
-              marginRight: 12,
-              backgroundColor: Colors.light.primary,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              borderRadius: 18,
-              opacity: saving ? 0.7 : 1,
-            }}
-            activeOpacity={0.85}
-          >
-            {saving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={{ color: "#fff", fontWeight: "800" }}>
-                {isEdit ? "Update Order" : "Save Order"}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          onPress={handleSave}
+          disabled={saving}
+          style={{
+            marginRight: 10,
+            width: 40,
+            height: 40,
+            backgroundColor: 'rgba(255,255,255,0.15)',
+            borderWidth: 1.5,
+            borderColor: "#fff",
+            borderRadius: 20,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: saving ? 0.7 : 1,
+          }}
+          activeOpacity={0.8}
+        >
+          {saving ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <MaterialIcons name="done" size={24} color="#fff" />
+          )}
+        </TouchableOpacity>
       ),
     });
   }, [navigation, isEdit, handleSave, saving]);
@@ -1026,23 +1029,42 @@ export default function CreateOrderFormScreen() {
 
 
   const applyEdit = () => {
-    if (!editRowId) return;
-    setOrderProducts(prev =>
-      prev.map(r => {
-        if (r.id !== editRowId) return r;
-        const quantity = Number(editDraft.quantity ?? r.quantity) || 0;
-        const price = Number(editDraft.price ?? r.price) || 0;
-        return {
-          ...r,
-          description: (editDraft.description ?? r.description) as string,
-          categoryName: (editDraft.categoryName ?? r.categoryName) as string | undefined,
-          quantity,
-          unitID: editDraft.unitID,
-          price,
-          amount: +(quantity * price).toFixed(2),
-        };
-      })
-    );
+    if (editRowId) {
+      setOrderProducts(prev =>
+        prev.map(r => {
+          if (r.id !== editRowId) return r;
+          const quantity = Number(editDraft.quantity ?? r.quantity) || 0;
+          const price = Number(editDraft.price ?? r.price) || 0;
+          return {
+            ...r,
+            description: (editDraft.description ?? r.description) as string,
+            categoryName: (editDraft.categoryName ?? r.categoryName) as string | undefined,
+            quantity,
+            unitID: editDraft.unitID,
+            price,
+            amount: +(quantity * price).toFixed(2),
+          };
+        })
+      );
+    } else if (selectedProductForAdding) {
+      // Add logic
+      const p = selectedProductForAdding;
+      addProductToOrder({
+        productId: p.Product_Id,
+        name: p.Product_Name,
+        price: p.Product_Price ?? undefined,
+        categoryId: p.CategoryId ? Number(p.CategoryId) : undefined,
+        categoryName: p.Category_Name ?? undefined,
+        productPricingID: toNumber(pick(p, ["ProductPricingID", "ProductPricingId"]), 0),
+        inventoryId: toNumber(pick(p, ["InventoryId", "InventoryID"]), 0),
+      }, {
+        quantity: Number(editDraft.quantity ?? 1),
+        price: Number(editDraft.price ?? p.Product_Price ?? 0),
+        unitID: editDraft.unitID,
+      });
+      setSelectedProductForAdding(null);
+    }
+
     setEditVisible(false);
     setEditRowId(null);
     setEditDraft({});
@@ -1099,28 +1121,28 @@ export default function CreateOrderFormScreen() {
               onRightIconPress={() => setAddCustomerVisible(true)}
             />
 
-            <CustomDropdown
-              label="Action / Status"
-              value={ACTIONS.find((a) => a.value === status)?.label ?? "Save as Draft"}
-              options={ACTIONS.map((a) => a.label)}
-              onSelect={(label) => {
-                const found = ACTIONS.find((a) => a.label === label);
-                if (found) setStatus(found.value);
-              }}
-            />
-            <View style={{ height: 4 }}></View>
-            <View style={styles.headerRow}>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(true)}
-                style={[styles.input, styles.inputRow, { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
-                activeOpacity={0.8}
-              >
-                <Text>{orderDate.toLocaleDateString()}</Text>
-                <MaterialIcons name="calendar-month" size={28} color="#9CA3AF" />
-              </TouchableOpacity>
-              <View style={{ width: 10 }}></View>
-              <View style={[styles.input, { paddingVertical: 14 }]}>
-                <Text style={[styles.statusPillText, { color: pill.color }]}>{status}</Text>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginBottom: 10 }}>
+              <View style={{ flex: 1.2 }}>
+                <CustomDropdown
+                  label="Action / Status"
+                  value={ACTIONS.find((a) => a.value === status)?.label ?? "Save as Draft"}
+                  options={ACTIONS.map((a) => a.label)}
+                  onSelect={(label) => {
+                    const found = ACTIONS.find((a) => a.label === label);
+                    if (found) setStatus(found.value);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Order Date</Text>
+                <TouchableOpacity
+                  onPress={() => setShowDatePicker(true)}
+                  style={[styles.input, { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+                  activeOpacity={0.8}
+                >
+                  <Text style={{ fontSize: 13 }}>{orderDate.toLocaleDateString()}</Text>
+                  <MaterialIcons name="calendar-month" size={24} color="#9CA3AF" />
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -1134,16 +1156,25 @@ export default function CreateOrderFormScreen() {
               onSelect={(selectedName) => {
                 const selectedProduct = products.find((p) => p.Product_Name === selectedName);
                 if (selectedProduct) {
-                  addProductToOrder({
-                    productId: selectedProduct.Product_Id,
-                    name: selectedProduct.Product_Name,
-                    price: selectedProduct.Product_Price ?? undefined,
-                    categoryId: selectedProduct.CategoryId ?? undefined,
-                    categoryName: selectedProduct.Category_Name ?? undefined,
-                    productPricingID: toNumber(pick(selectedProduct, ["ProductPricingID", "ProductPricingId", "productPricingID", "productPricingId"]), 0),
-                    inventoryId: toNumber(pick(selectedProduct, ["InventoryId", "Inventory_Id", "InventoryID", "inventoryId", "inventory_id"]), 0),
-                  });
+                  // Infer unit
+                  let inferredUnitId: number | undefined;
+                  const unitNameFromProduct = (selectedProduct.UnitName ?? "").trim();
+                  if (unitNameFromProduct) {
+                    const match = unitsList.find(u => u.unitName?.toLowerCase() === unitNameFromProduct.toLowerCase());
+                    if (match) inferredUnitId = match.unitID;
+                  }
+                  if (!inferredUnitId) inferredUnitId = unitsList?.[0]?.unitID ?? 4;
+
                   setProductQuery("");
+                  setEditRowId(null); // Adding mode
+                  setSelectedProductForAdding(selectedProduct);
+                  setEditDraft({
+                    name: selectedProduct.Product_Name,
+                    price: selectedProduct.Product_Price ?? 0,
+                    quantity: 1,
+                    unitID: inferredUnitId,
+                  });
+                  setEditVisible(true);
                 }
               }}
               rightIconName="add-box"
@@ -1233,255 +1264,272 @@ export default function CreateOrderFormScreen() {
             <CustomInput placeholder="Terms & Conditions" value={terms} onChangeText={setTerms} multiline style={styles.input} />
 
             {/* Issue 11: Custom Labels */}
-            <View style={{ marginTop: 16 }}>
-              <Text style={styles.sectionTitle}>Custom Labels</Text>
-              {customLabels.map((item, idx) => (
-                <View key={item.id} style={{ marginBottom: 16, padding: 12, backgroundColor: '#f9fafb', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <Text style={[styles.fieldLabel, { marginBottom: 0 }]}>Custom Field {idx + 1}</Text>
-                    <TouchableOpacity onPress={() => removeCustomLabel(item.id)}>
-                      <MaterialIcons name="delete-outline" size={20} color="#ef4444" />
-                    </TouchableOpacity>
-                  </View>
+            <View style={{ marginTop: 16, paddingBottom: 100 }}>
+              {customLabels.length > 0 && (
+                <>
+                  <Text style={styles.sectionTitle}>Custom Labels</Text>
+                  {customLabels.map((item, idx) => (
+                    <View key={item.id} style={{ marginBottom: 16, padding: 12, backgroundColor: '#f9fafb', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <Text style={[styles.fieldLabel, { marginBottom: 0 }]}>Custom Field {idx + 1}</Text>
+                        <TouchableOpacity onPress={() => removeCustomLabel(item.id)}>
+                          <MaterialIcons name="delete-outline" size={20} color="#ef4444" />
+                        </TouchableOpacity>
+                      </View>
 
-                  <Text style={styles.fieldLabel}>Label</Text>
-                  <CustomInput
-                    placeholder="e.g. Best in rate"
-                    value={item.label}
-                    onChangeText={(t) => updateCustomLabelField(item.id, "label", t)}
-                  />
+                      <Text style={styles.fieldLabel}>Label</Text>
+                      <CustomInput
+                        placeholder="e.g. Best in rate"
+                        value={item.label}
+                        onChangeText={(t) => updateCustomLabelField(item.id, "label", t)}
+                      />
 
-                  <View style={{ height: 12 }} />
+                      <View style={{ height: 12 }} />
 
-                  <Text style={styles.fieldLabel}>Value</Text>
-                  <CustomInput
-                    placeholder="e.g. Good for health"
-                    value={String(item.value)}
-                    onChangeText={(t) => updateCustomLabelField(item.id, "value", t)}
-                  />
-                </View>
-              ))}
+                      <Text style={styles.fieldLabel}>Value</Text>
+                      <CustomInput
+                        placeholder="e.g. Good for health"
+                        value={String(item.value)}
+                        onChangeText={(t) => updateCustomLabelField(item.id, "value", t)}
+                      />
+                    </View>
+                  ))}
+                </>
+              )}
               <TouchableOpacity onPress={addCustomLabel} style={[styles.outlineBtn, { marginTop: 8 }]}>
                 <Text style={styles.outlineBtnText}>+ Add Custom Label</Text>
               </TouchableOpacity>
             </View>
-
-            {/* Totals */}
-            {/* Totals (Expandable Summary) */}
-            <View style={{ height: 8 }} />
-
-            <View style={styles.container2}>
-              {/* Summary Header */}
-              <TouchableOpacity
-                onPress={toggleSummary}
-                activeOpacity={0.8}
-                style={styles.headerBar}
-              >
-                <Text style={styles.headerText}>
-                  {summaryOpen ? "Close Summary" : "Grand Total:"}
-                </Text>
-                {!summaryOpen && (
-                  <Text style={styles.headerTotal}>₹{grandTotal.toFixed(2)}</Text>
-                )}
-
-                <View style={styles.headerActions}>
-                  <TouchableOpacity
-                    onPress={handleSave}
-                    disabled={saving}
-                    style={[styles.saveBtnLarge, { opacity: saving ? 0.7 : 1, marginRight: 8 }]}
-                  >
-                    {saving ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.saveBtnText}>Save</Text>
-                    )}
-                  </TouchableOpacity>
-
-                  <TouchableOpacity style={styles.actionBtn} onPress={toggleSummary}>
-                    <MaterialIcons name={summaryOpen ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={30} color="#fff" />
-                  </TouchableOpacity>
-                </View>
-              </TouchableOpacity>
-
-              {summaryOpen && (
-                <View style={styles.card2}>
-                  <Text style={styles.title}>ORDER SUMMARY:</Text>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Subtotal:</Text>
-                    <Text style={styles.value}>₹{totalAmount.toFixed(2)}</Text>
-                  </View>
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Freight Charges:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
-                      keyboardType="numeric"
-                      value={String(freightCharges || "")}
-                      onChangeText={(t) => setFreightCharges(parseFloat(t) || 0)}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Taxes Manual:</Text>
-                    <View style={{ flexDirection: 'row', gap: 4 }}>
-                      <CustomInput
-                        style={[styles.smallInputSummary, { flex: 0, width: 90 }]}
-                        value={taxNameManual}
-                        onChangeText={setTaxNameManual}
-                        placeholder="Tax Name"
-                      />
-                      <CustomInput
-                        style={[styles.smallInputSummary, { flex: 0, width: 60 }]}
-                        keyboardType="numeric"
-                        value={String(taxPercentageManual || "")}
-                        onChangeText={(t) => {
-                          const p = parseFloat(t) || 0;
-                          setTaxPercentageManual(p);
-                          if (p === 0) setTaxAmount(0);
-                        }}
-                        placeholder="0%"
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Tax Amount:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
-                      keyboardType="numeric"
-                      value={String(taxAmount || "")}
-                      onChangeText={(t) => {
-                        const val = parseFloat(t) || 0;
-                        setTaxAmount(val);
-                        if (val > 0) setTaxPercentageManual(0);
-                      }}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Service Charge:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
-                      keyboardType="numeric"
-                      value={String(serviceCharge || "")}
-                      onChangeText={(t) => setServiceCharge(parseFloat(t) || 0)}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>SGST (%):</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
-                      keyboardType="numeric"
-                      value={String(sgstPercent || "")}
-                      onChangeText={(t) => setSgstPercent(parseFloat(t) || 0)}
-                      placeholder="0"
-                    />
-                  </View>
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>SGST Amount:</Text>
-                    <Text style={styles.value}>₹{sgst.toFixed(2)}</Text>
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={[styles.label2, styles.bold]}>Grand Total:</Text>
-                    <Text style={[styles.value, styles.bold]}>₹{grandTotal}</Text>
-                  </View>
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Round off By:</Text>
-                    <Text style={styles.value}>{roundOffStr}</Text>
-                  </View>
-
-                  {/* New Payment Options */}
-                  <View style={styles.divider} />
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Paid Amount:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
-                      keyboardType="numeric"
-                      value={String(paidAmount || "")}
-                      onChangeText={(t) => setPaidAmount(parseFloat(t) || 0)}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Mark as PAID:</Text>
-                    <TouchableOpacity
-                      onPress={() => setIsAmountPaid(!isAmountPaid)}
-                      activeOpacity={0.8}
-                      style={{ marginRight: 8 }}
-                    >
-                      <MaterialIcons
-                        name={isAmountPaid ? "check-box" : "check-box-outline-blank"}
-                        size={28}
-                        color={isAmountPaid ? Colors.light.primary : "#9CA3AF"}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Remaining Amount:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100, backgroundColor: "#f3f4f6" }]}
-                      editable={false}
-                      value={String(remainingAmount)}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={styles.row}>
-                    <Text style={styles.label2}>Advance Paid Amount:</Text>
-                    <CustomInput
-                      style={[styles.smallInputSummary, { flex: 0, width: 100, backgroundColor: "#f3f4f6" }]}
-                      editable={false}
-                      keyboardType="numeric"
-                      value={String(advancePaidAmount || "0")}
-                      placeholder="0"
-                    />
-                  </View>
-
-                  <View style={[styles.row, { marginTop: 8 }]}>
-                    <View style={{ flex: 1 }}>
-                      <CustomDropdown
-                        label="Payment Status"
-                        value={isAmountPaid ? "Paid" : paymentStatus}
-                        options={["Pending", "Partial", "Paid", "Canceled"]}
-                        onSelect={(val) => {
-                          setPaymentStatus(val);
-                          if (val === "Paid") setIsAmountPaid(true);
-                          else if (val === "Pending" || val === "Partial") setIsAmountPaid(false);
-                        }}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.divider} />
-                </View>
-              )}
-            </View>
-            <View style={{ height: 64 }} />
-            <View style={{ height: 20 }} />
           </View>
         </Pressable>
-
-        {showDatePicker && (
-          <DateTimePicker
-            value={orderDate}
-            mode="date"
-            display="default"
-            onChange={(_, selectedDate) => {
-              setShowDatePicker(false);
-              if (selectedDate) setOrderDate(selectedDate);
-            }}
-          />
-        )}
-
       </ScrollContainer>
+
+      {/* Persistent Bottom Bar (Grand Total) */}
+      <View style={styles.fixedBottomBar}>
+        <TouchableOpacity
+          onPress={toggleSummary}
+          activeOpacity={0.8}
+          style={styles.headerBar}
+        >
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={styles.headerText}>Grand Total:</Text>
+            <Text style={styles.headerTotal}>₹{grandTotal.toFixed(2)}</Text>
+          </View>
+
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={saving}
+              style={[styles.saveBtnLarge, { opacity: saving ? 0.7 : 1, marginRight: 8 }]}
+            >
+              {saving ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.saveBtnText}>Save</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.actionBtn} onPress={toggleSummary}>
+              <MaterialIcons name="keyboard-arrow-up" size={30} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      {/* Bottom Sheet Summary (Modal) */}
+      <Modal
+        visible={summaryOpen}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={toggleSummary}
+      >
+        <Pressable style={styles.bottomSheetBackdrop} onPress={toggleSummary}>
+          <Pressable style={styles.bottomSheetContent} onPress={() => { }}>
+            <View style={styles.bottomSheetHeader}>
+              <View style={styles.bottomSheetInhibitor} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.title}>ORDER SUMMARY</Text>
+                <TouchableOpacity onPress={toggleSummary}>
+                  <MaterialIcons name="close" size={24} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <ScrollView bounces={false} style={{ maxHeight: SCREEN_HEIGHT * 0.7 }}>
+              <View style={styles.row}>
+                <Text style={styles.label2}>Subtotal:</Text>
+                <Text style={styles.value}>₹{totalAmount.toFixed(2)}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.label2}>Freight Charges:</Text>
+                <CustomInput
+                  style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                  keyboardType="numeric"
+                  value={String(freightCharges || "")}
+                  onChangeText={(t) => setFreightCharges(parseFloat(t) || 0)}
+                  placeholder="0"
+                />
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Taxes Manual:</Text>
+                <View style={{ flexDirection: 'row', gap: 4 }}>
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 90 }]}
+                    value={taxNameManual}
+                    onChangeText={setTaxNameManual}
+                    placeholder="Tax Name"
+                  />
+                  <CustomInput
+                    style={[styles.smallInputSummary, { flex: 0, width: 60 }]}
+                    keyboardType="numeric"
+                    value={String(taxPercentageManual || "")}
+                    onChangeText={(t) => {
+                      const p = parseFloat(t) || 0;
+                      setTaxPercentageManual(p);
+                      if (p === 0) setTaxAmount(0);
+                    }}
+                    placeholder="0%"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Tax Amount:</Text>
+                <CustomInput
+                  style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                  keyboardType="numeric"
+                  value={String(taxAmount || "")}
+                  onChangeText={(t) => {
+                    const val = parseFloat(t) || 0;
+                    setTaxAmount(val);
+                    if (val > 0) setTaxPercentageManual(0);
+                  }}
+                  placeholder="0"
+                />
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Service Charge:</Text>
+                <CustomInput
+                  style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                  keyboardType="numeric"
+                  value={String(serviceCharge || "")}
+                  onChangeText={(t) => setServiceCharge(parseFloat(t) || 0)}
+                  placeholder="0"
+                />
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>SGST (%):</Text>
+                <CustomInput
+                  style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                  keyboardType="numeric"
+                  value={String(sgstPercent || "")}
+                  onChangeText={(t) => setSgstPercent(parseFloat(t) || 0)}
+                  placeholder="0"
+                />
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.label2}>SGST Amount:</Text>
+                <Text style={styles.value}>₹{sgst.toFixed(2)}</Text>
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Paid Amount:</Text>
+                <CustomInput
+                  style={[styles.smallInputSummary, { flex: 0, width: 100 }]}
+                  keyboardType="numeric"
+                  value={String(paidAmount || "")}
+                  onChangeText={(t) => setPaidAmount(parseFloat(t) || 0)}
+                  placeholder="0"
+                />
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Mark as PAID:</Text>
+                <TouchableOpacity
+                  onPress={() => setIsAmountPaid(!isAmountPaid)}
+                  activeOpacity={0.8}
+                  style={{ marginRight: 8 }}
+                >
+                  <MaterialIcons
+                    name={isAmountPaid ? "check-box" : "check-box-outline-blank"}
+                    size={28}
+                    color={isAmountPaid ? Colors.light.primary : "#9CA3AF"}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Remaining Amount:</Text>
+                <Text style={[styles.value, { backgroundColor: "#f3f4f6", padding: 8, borderRadius: 8, minWidth: 100, textAlign: 'right' }]}>
+                  ₹{remainingAmount}
+                </Text>
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label2}>Advance Paid Amount:</Text>
+                <Text style={[styles.value, { backgroundColor: "#f3f4f6", padding: 8, borderRadius: 8, minWidth: 100, textAlign: 'right' }]}>
+                  ₹{advancePaidAmount || "0"}
+                </Text>
+              </View>
+
+              <View style={[styles.row, { marginTop: 8 }]}>
+                <View style={{ flex: 1 }}>
+                  <CustomDropdown
+                    label="Payment Status"
+                    value={isAmountPaid ? "Paid" : paymentStatus}
+                    options={["Pending", "Partial", "Paid", "Canceled"]}
+                    onSelect={(val) => {
+                      setPaymentStatus(val);
+                      if (val === "Paid") setIsAmountPaid(true);
+                      else if (val === "Pending" || val === "Partial") setIsAmountPaid(false);
+                    }}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={[styles.row, { marginTop: 8 }]}>
+                <Text style={[styles.label2, styles.bold, { fontSize: 18 }]}>Grand Total:</Text>
+                <Text style={[styles.value, styles.bold, { fontSize: 18, color: Colors.light.primary }]}>₹{grandTotal.toFixed(2)}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.label2}>Round off By:</Text>
+                <Text style={styles.value}>{roundOffStr}</Text>
+              </View>
+
+              <View style={{ height: 40 }} />
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={saving}
+              style={[styles.summarySaveBtn, { opacity: saving ? 0.7 : 1 }]}
+            >
+              <Text style={styles.summarySaveText}>
+                {saving ? "Saving..." : isEdit ? "Update Order" : "Confirm & Create Order"}
+              </Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {showDatePicker && (
+        <DateTimePicker
+          value={orderDate}
+          mode="date"
+          display="default"
+          onChange={(_, selectedDate) => {
+            setShowDatePicker(false);
+            if (selectedDate) setOrderDate(selectedDate);
+          }}
+        />
+      )}
       <AddCustomerModal
         visible={addCustomerVisible}
         saving={savingInline}
@@ -1508,7 +1556,7 @@ export default function CreateOrderFormScreen() {
 
             <View style={styles.modalRow}>
               {/* Unit Dropdown */}
-              <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={{ flex: 1, marginRight: 6 }}>
                 <CustomDropdown
                   label="Unit"
                   value={getUnitName(editDraft.unitID as number) || ""}
@@ -1521,7 +1569,7 @@ export default function CreateOrderFormScreen() {
               </View>
 
               {/* Quantity Stepper */}
-              <View style={{ flex: 1, marginLeft: 8 }}>
+              <View style={{ flex: 1, marginLeft: 6 }}>
                 <Text style={styles.modalLabel}>Quantity</Text>
                 <View style={styles.stepperRow}>
                   <TouchableOpacity
@@ -1533,9 +1581,10 @@ export default function CreateOrderFormScreen() {
 
                   <CustomInput
                     keyboardType="numeric"
+                    textAlign="center"
                     value={String(editDraft.quantity ?? "")}
                     onChangeText={t => setEditDraft(d => ({ ...d, quantity: parseFloat(t) || 0 }))}
-                    style={[styles.input, { flex: 1, marginHorizontal: 12 }]}
+                    style={[styles.input, { flex: 1, marginHorizontal: 6, height: 40, paddingHorizontal: 2, paddingVertical: 0 }]}
                   />
 
                   <TouchableOpacity
@@ -1561,7 +1610,7 @@ export default function CreateOrderFormScreen() {
             {/* Buttons */}
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
-                onPress={() => { setEditVisible(false); setEditRowId(null); setEditDraft({}); }}
+                onPress={() => { setEditVisible(false); setEditRowId(null); setEditDraft({}); setSelectedProductForAdding(null); }}
                 style={[styles.modalBtn, styles.modalCancel]}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
@@ -1586,7 +1635,49 @@ export default function CreateOrderFormScreen() {
 
 /** ================== Styles ================== */
 const styles = StyleSheet.create({
-  container: { padding: 1, paddingTop: 18 },
+  container: { padding: 1, paddingTop: 18, paddingBottom: 20 },
+  fixedBottomBar: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 34 : 20,
+    left: 16,
+    right: 16,
+    backgroundColor: Colors.dark.primary,
+    borderRadius: 24,
+    padding: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomSheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  bottomSheetContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingTop: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 20,
+  },
+  bottomSheetHeader: {
+    marginBottom: 20,
+  },
+  bottomSheetInhibitor: {
+    width: 40,
+    height: 5,
+    backgroundColor: '#e2e8f0',
+    borderRadius: 999,
+    alignSelf: 'center',
+    marginBottom: 10,
+  },
   smallInputSummary: {
     height: 38,
     borderRadius: 8,
@@ -1828,11 +1919,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 4,
+    width: '100%',
   },
   stepBtn: {
-    padding: 10,
-    backgroundColor: '#e0e0e0',
-    borderRadius: 4,
+    width: 38,
+    height: 40,
+    backgroundColor: '#e5e7eb',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stepText: {
     fontSize: 18,
@@ -1913,12 +2008,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   headerBar: {
-    backgroundColor: Colors.dark.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 2,
   },
   headerText: {
     color: "#fff",

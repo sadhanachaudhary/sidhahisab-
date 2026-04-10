@@ -10,7 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 import ScrollContainer from "@/components/RnScrollContainer";
@@ -166,34 +166,23 @@ export default function OrderDetailsScreen() {
 
   const handlePrint = async () => {
     if (!order) return;
+    let htmlDoc = "";
     try {
       setPrinting(true);
       const tenant = await getSelectedTenant();
       // Server HTML
       const res = await orderService.iinvoiceHtml(tenant?.TenantID, order.orderId);
-      const htmlDoc = wrapHtmlIfNeeded(String(res?.data ?? ""));
-
-      if (Platform.OS === "ios") {
-        await Print.printAsync({ html: htmlDoc });
-      } else {
-        const { uri } = await Print.printToFileAsync({ html: htmlDoc });
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "application/pdf",
-            dialogTitle: `Invoice ${order.orderNumber || order.orderId}`,
-          });
-        }
+      const serverHtml = String(res?.data ?? "");
+      if (serverHtml && serverHtml.length > 50) {
+        htmlDoc = wrapHtmlIfNeeded(serverHtml);
       }
-      return;
     } catch (err) {
-      console.warn("Invoice HTML fetch/print failed, falling back:", err);
-    } finally {
-      setPrinting(false);
+      console.warn("Invoice HTML fetch failed, falling back:", err);
     }
 
-    // Fallback HTML (complete list)
-    try {
-      const fallbackHtml = buildInvoiceHTML({
+    if (!htmlDoc) {
+      // Fallback HTML (complete list)
+      htmlDoc = buildInvoiceHTML({
         orderNumber: order.orderNumber ?? `ORD-${order.orderId}`,
         customer: order.customerName || `#${order.customerId || "-"}`,
         date: fmtDate(order.orderDate),
@@ -211,11 +200,13 @@ export default function OrderDetailsScreen() {
         paid: order.paidAmount ?? 0,
         remaining: order.remainingAmount ?? 0,
       });
+    }
 
+    try {
       if (Platform.OS === "ios") {
-        await Print.printAsync({ html: fallbackHtml });
+        await Print.printAsync({ html: htmlDoc });
       } else {
-        const { uri } = await Print.printToFileAsync({ html: fallbackHtml });
+        const { uri } = await Print.printToFileAsync({ html: htmlDoc });
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, {
             mimeType: "application/pdf",
@@ -223,15 +214,30 @@ export default function OrderDetailsScreen() {
           });
         }
       }
-    } catch (e) {
-      console.error("Print fallback error:", e);
+    } catch (e: any) {
+      if (e?.code === "ERR_PRINT_INCOMPLETE" || String(e).includes("cancelled")) {
+        console.log("Print operation cancelled by user");
+      } else {
+        console.error("Print operation error:", e);
+      }
+    } finally {
+      setPrinting(false);
     }
   };
 
-  const handleShare = handlePrint; // same UX for Android (PDF + share)
+  const handleShare = handlePrint;
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.light.background }}>
+      {/* Sharing Loader Overlay (Using View instead of Modal to avoid iOS Print conflicts) */}
+      {printing && (
+        <View style={[StyleSheet.absoluteFill, styles.loaderBackdrop, { zIndex: 9999 }]}>
+          <View style={styles.loaderContent}>
+            <ActivityIndicator size="large" color={Colors.light.primary} />
+            <RnText style={styles.loaderText}>Preparing Invoice...</RnText>
+          </View>
+        </View>
+      )}
       <ScrollContainer>
         <View style={styles.topBar}>
           <RnText style={styles.title}>{order?.orderNumber || `Order #${orderId}`}</RnText>
@@ -242,8 +248,11 @@ export default function OrderDetailsScreen() {
               style={styles.ghostBtn}
               disabled={!order || printing}
             >
-              <MaterialIcons name="print" size={18} color={Colors.light.primary} />
-              <RnText style={styles.ghostBtnText}>{printing ? "..." : "Print"}</RnText>
+              {printing ? (
+                <ActivityIndicator size="small" color={Colors.light.primary} />
+              ) : (
+                <MaterialIcons name="print" size={24} color={Colors.light.primary} />
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -251,8 +260,11 @@ export default function OrderDetailsScreen() {
               style={styles.primaryBtn}
               disabled={!order || printing}
             >
-              {/* <Ionicons name="ios-share" size={18} color="#fff" /> */}
-              <RnText style={styles.primaryBtnText}>{printing ? "..." : "Share"}</RnText>
+              {printing ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <MaterialIcons name="share" size={24} color="#fff" />
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -266,13 +278,10 @@ export default function OrderDetailsScreen() {
             <RnText>Order not found.</RnText>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 40 }}>
+          <ScrollView contentContainerStyle={{ padding: 1, paddingBottom: 40 }}>
             {/* Meta Card */}
             <View style={styles.card}>
-              <View style={styles.rowBetween}>
-                <RnText style={styles.cardTitle}>
-                  {order.orderNumber || `Order #${order.orderId}`}
-                </RnText>
+              <View style={[styles.rowBetween, { justifyContent: 'flex-end' }]}>
                 <RnText style={[styles.status, badgeColor(order.status)]}>
                   {order.status || "-"}
                 </RnText>
@@ -610,7 +619,7 @@ function buildInvoiceHTML(o: {
 
 const styles = StyleSheet.create({
   topBar: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 1,
     paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
@@ -620,26 +629,24 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "700" },
 
   primaryBtn: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
     backgroundColor: Colors.light.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
-  primaryBtnText: { color: "#fff", fontWeight: "700" },
+
 
   ghostBtn: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
     backgroundColor: "#eef2ff",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
-  ghostBtnText: { color: Colors.light.primary, fontWeight: "700" },
+
 
   card: {
     backgroundColor: "#fff",
@@ -704,4 +711,27 @@ const styles = StyleSheet.create({
   },
   totalLabelSmall: { fontSize: 13, color: "#666" },
   totalValueSmall: { fontSize: 13, color: "#333", fontWeight: "500" },
+  loaderBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loaderContent: {
+    backgroundColor: "#fff",
+    padding: 30,
+    borderRadius: 20,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  loaderText: {
+    marginTop: 15,
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#333",
+  },
 });
